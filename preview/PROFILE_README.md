@@ -1,9 +1,11 @@
+<p>
 <a href="https://harsh4-dev.github.io/portfolio/?theme=garden&amp;view=garden">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Harsh4-Dev/portfolio/main/preview/banner-night.gif">
     <img src="https://raw.githubusercontent.com/Harsh4-Dev/portfolio/main/preview/banner-day.gif" alt="Harshavardhan S, over a pixel-art koi garden" width="100%">
   </picture>
 </a>
+</p>
 
 I build AI systems end to end: preparing the data, fine-tuning the model, serving it fast, and shipping it as something people use.
 
