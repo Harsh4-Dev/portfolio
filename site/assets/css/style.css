@@ -1,7 +1,7 @@
 /* ==========================================================================
-   style.css — cream paper, ink lines, doodle accents.
-   Colours and fonts are overridden at runtime from the Settings sheet
-   (see content.js applyTheme). Everything else lives here.
+   style.css — the base every page shares: layout, type, doodles. garden.css and terminal.css
+   dress it. On its own (cream and ink) it is the look of the printable CV page, whose colours
+   and fonts come from the Settings sheet (content.js applyTheme).
    ========================================================================== */
 
 :root {
@@ -58,7 +58,6 @@ strong { font-weight: 800; }
 .skip:focus { left: 8px; }
 
 /* ---- backdrop -------------------------------------------------------------- */
-#scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 .grain {
   position: fixed; inset: -50%; width: 200%; height: 200%; z-index: 1; pointer-events: none; opacity: 0.55; mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -277,7 +276,7 @@ main { position: relative; z-index: 2; }
 
 /* cards */
 .cards { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 1.6rem; }
-.card { padding: 1.5rem 1.5rem 1.35rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.7rem; transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out); will-change: transform; --tilt-x: 0deg; --tilt-y: 0deg; transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)); }
+.card { padding: 1.5rem 1.5rem 1.35rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.7rem; transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out); }
 .card:hover { box-shadow: var(--shadow); }
 .card.featured { grid-column: span 2; }
 .card-top { display: flex; align-items: flex-start; gap: 0.9rem; }
@@ -396,9 +395,4 @@ body.modal-open { overflow: hidden; }
 
 /* ---- utilities -------------------------------------------------------------- */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.decor { position: absolute; pointer-events: none; color: var(--ink); opacity: 0.28; }
-.decor.doodle { width: 70px; height: 70px; }
-.section .decor { right: 0; top: 2rem; transform: rotate(12deg); color: var(--accent-2); }
-.section:nth-of-type(2n) .decor { color: var(--accent-3); transform: rotate(-8deg); }
-.section:nth-of-type(3n) .decor { color: var(--accent-4); }
-@media (max-width: 900px) { .decor { display: none; } }
+

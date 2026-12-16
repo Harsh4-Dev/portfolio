@@ -1,14 +1,13 @@
-# ML Portfolio — a 3D journey through the history of learning machines
+# ML Portfolio — liquid glass over a living koi garden
 
 A static portfolio / CV site for GitHub Pages. **All content lives in one Excel file**
-(`content.xlsx`); the page, the printable CV and the 3D scene adapt to whatever you put in it.
+(`content.xlsx`); the page adapts to whatever you put in it.
 
-The hero is a clean ink diagram drawn by Three.js on cream paper. As you scroll through your CV the
-diagram dissolves into dust that drifts away and the next architecture from ML history condenses out
-of dust and draws its connections in — McCulloch–Pitts neuron (1943), Rosenblatt's Mark I Perceptron
-(1958), a backprop MLP (1986), LeNet-5 (1998), AlexNet's two-GPU split (2012), the Transformer (2017)
-— and finally your own constellation. Each era carries a one-line historical insight, editable in the
-workbook. `Settings.scene_density` controls how much dust each node breaks into.
+The content sits on glass tiles over a pixel-art koi pond that is new on every page load and keeps the
+visitor's own time of day. As you scroll, the side rail walks through ML history and draws each
+architecture in pixels — McCulloch–Pitts neuron (1943), Rosenblatt's Mark I Perceptron (1958), a
+backprop MLP (1986), LeNet-5 (1998), AlexNet's two-GPU split (2012), the Transformer (2017) — and
+finally your own constellation. Each era carries a one-line historical insight, editable in the workbook.
 
 ```
 ml-portfolio/
@@ -25,8 +24,9 @@ ml-portfolio/
 └── .github/workflows/deploy.yml   ← builds & deploys on every push
 ```
 
-Two themes share the same workbook: **paper** (cream, doodles, 3D diagrams with the ML-history
-rail) and **terminal** (black and white with one yellow: boot sequence, typed commands, ASCII banner
+Two themes share the same workbook: **garden** (liquid-glass tiles over a living pixel-art koi pond, a new
+pond on every page load at the visitor's time of day, light and dark tiles from the visitor's system — see
+below) and **terminal** (black and white with one yellow: boot sequence, typed commands, ASCII banner
 or ASCII portrait, a rotating ASCII wireframe, an animated character field behind the page,
 text-scramble hovers, single-key shortcuts and a working prompt — try `help`). In the terminal theme
 the ML-history story lives on its own page, `history.html`, where the diagrams are rendered as ASCII.
@@ -53,7 +53,7 @@ Open `content.xlsx`. The `_README` sheet inside explains everything; the short v
 |---|---|
 | `Settings` | key / value pairs: name, headline, rotating roles, colours, fonts, links to CTAs, hero era… |
 | `Sections` | one row per section: `id` (= sheet name), `title`, `eyebrow`, `intro`, `layout`, `order`, `era`, `doodle`, `columns`, `visible`, `cta_label`, `cta_link` |
-| `Journey` | the eras of the 3D story: `id`, `year`, `title`, `insight`, `shape`, `color` |
+| `Journey` | the eras of the ML-history story: `id`, `year`, `title`, `insight`, `shape`, `color` |
 | `Links` | social links: `label`, `url`, `icon`, `show_in` (all / nav / hero / footer / contact) |
 | `Text` | every word the site prints that is not your content: buttons, hints, prompt commands, help text, boot lines, footer. Change a value; delete the row to get the default back. `{placeholders}` are filled by the site. |
 | **any other sheet** | a section. Each row is an item, each column a field. |
@@ -85,25 +85,26 @@ the section. Sheets whose name starts with `_` are ignored.
 `brain chip network graph lightbulb rocket book trophy medal mail pin coffee code heart flask globe
 star sparkle wave squiggle neuron github linkedin twitter link download`.
 
-### The 3D journey
+### The ML-history journey
 
 `Journey` rows are the eras. `shape` picks the architecture the network morphs into:
 `neuron`, `perceptron`, `mlp`, `cnn`, `deep`, `transformer`, `constellation`. Assign an era to each
 section with the `era` column in `Sections`; several sections may share one. `Settings.hero_era`
-chooses the shape the scene assembles into on load. The side rail (desktop) lists the eras in the
+chooses the diagram on the hero card. The side rail (desktop) lists the eras in the
 order they appear and shows the active era's insight. Rewrite the insights, reorder, add or remove
-eras freely — the scene follows.
+eras freely — the diagram follows.
 
-Other knobs in `Settings`: `color_*` (cream / ink / four accents), `font_display`, `font_hand`,
-`font_body` (any Google Font), `scene_density` (low / medium / high), `scene_opacity_sections`,
-`show_grain`, `show_journey_rail`, `roles` (rotating words), `availability` pill, CTAs, `resume_url`.
+Other knobs in `Settings`: `show_journey_rail`, `roles` (rotating words), `availability` pill, CTAs,
+`resume_url`. `color_*`, `font_display`, `font_hand`, `font_body` and `show_grain` only style the
+printable CV page.
 
 ### Themes
 
 | Setting | Meaning |
 |---|---|
-| `theme` | `paper` or `terminal` — the theme the site opens with (and what GitHub Pages serves) |
+| `theme` | `garden` or `terminal` — the theme the site opens with (and what GitHub Pages serves) |
 | `theme_toggle` | yes/no — show the switch in the header |
+| `garden_font_display`, `garden_font_body` | Google Fonts for the garden theme (default Jersey 10, and the visitor's system font) |
 | `terminal_user` | prompt text, e.g. `harsh@portfolio` |
 | `terminal_bg`, `terminal_fg`, `terminal_dim`, `terminal_accent` | terminal colours (black, white, grey, the one yellow) |
 | `terminal_history` | yes/no — link to `history.html` (ML history as ASCII diagrams) |
@@ -112,23 +113,37 @@ Other knobs in `Settings`: `color_*` (cream / ink / four accents), `font_display
 | `terminal_font` | any Google monospace font (default JetBrains Mono) |
 | `terminal_scanlines` | yes/no — CRT scanline overlay |
 
-A visitor's choice is remembered in their browser; `?theme=terminal` / `?theme=paper` in the URL
+A visitor's choice is remembered in their browser; `?theme=garden` / `?theme=terminal` in the URL
 forces one. The terminal prompt understands `help`, `ls`, `cat <section>`, `open <project>`,
-`history`, `invert`, `theme paper`, `cv`, `email`, `top`, `clear`. Single keys when not typing:
+`history`, `invert`, `theme garden`, `cv`, `email`, `top`, `clear`. Single keys when not typing:
 `h` home, `p` projects, `c` contact, `i` invert, `/` prompt, `?` help. If `Settings.avatar` is set the
 terminal hero shows it as an ASCII portrait; otherwise a rotating ASCII wireframe.
+
+### The garden theme
+
+`site/koi/` holds the garden: `index.html` (a Rust + WebAssembly engine in one file) and
+`koi-sanctuary.js`, both copied unchanged from the koi-zen-garden project. To update the garden, copy
+those two files again. Nothing else is needed on the server.
+
+- `garden.js` picks a random seed, season and winding for every page load, with 64–68 % water
+  (`newScene`). The garden starts at the visitor's local time and runs at the pace of a real day
+  (`localHour`, `REAL_TIME`), so at night the garden is dark. It also runs the corner button that hides the page; `Esc` brings it back.
+- `glass.js` paints the tiles with WebGL2: the rim bends the garden (Snell's law, slight colour fringe),
+  the middle is frosted and has a brightness limit (`GLASS` in `garden.js`) that keeps text readable over any
+  season and hour. It needs WebGL2 (tested in Chrome); without it the tiles are frosted with CSS.
+- `garden.css` is scoped to `html.theme-garden`, light and dark colours at the top.
 
 ### Show / hide — what gets published
 
 Every part of the site is a switch in `Settings` (yes/no): `show_nav`, `show_footer`,
 `show_scroll_cue`, `show_era_note`, `show_hero_note`, `show_roles`, `show_socials`, `show_location`,
-`show_availability`, `show_generated_line`, `show_journey_rail`, `show_grain`, `paper_modal`,
+`show_availability`, `show_generated_line`, `show_journey_rail`, `show_scene` (pixel diagrams), `paper_modal`,
 `show_section_numbers`, `show_status_bar`, `show_clock`, `show_prompt`, `show_shortcuts`,
 `terminal_field`, `terminal_wireframe`, `terminal_banner` (ascii / text / none), `terminal_typing`,
 `terminal_boot`, `terminal_scanlines`, `theme_toggle`. Pages: `show_cv_page`, `show_history_page` —
 a page switched off is not linked and is **removed from the deployed site** by the workflow.
 
-Per section, in `Sections`: `visible` (anywhere), `themes` (all / paper / terminal), `show_in_nav`,
+Per section, in `Sections`: `visible` (anywhere), `themes` (all / garden / terminal), `show_in_nav`,
 `show_in_cv`, `nav_label` (menu text), `command` (custom terminal command such as `cat work.log`).
 Per era, in `Journey`: `visible`. Per row: `hidden`.
 
@@ -159,17 +174,16 @@ alone is enough; the workflow regenerates the JSON.
 
 ## Customising further
 
-- Layout renderers are small functions in `site/assets/js/app.js` (`RENDERERS`) for the paper theme
+- Layout renderers are small functions in `site/assets/js/app.js` (`RENDERERS`) for the garden theme
   and `site/assets/js/terminal.js` for the terminal theme. Add one in each, and the new `layout`
   value is available in the `Sections` sheet.
-- The architecture layouts are `site/assets/js/layouts.js` (shared by the 3D scene and the ASCII
+- The architecture layouts are `site/assets/js/layouts.js` (shared by the pixel diagrams in `garden.js` and the ASCII
   diagram renderer `ascii-diagram.js` used on `history.html`). ASCII banner/portrait, text scramble,
   the rotating wireframes and the character field are in `ascii.js` / `ascii-fx.js`.
-- Architectures for the scene are in `site/assets/js/scene.js` (`LAYOUTS`): each returns node
-  positions and directed edges; the morphing, pulses and doodle rendering are shared.
+  Each returns node positions and directed edges.
 - Doodle icons are hand-drawn SVG paths in `site/assets/js/doodles.js`.
-- Colours, fonts and spacing tokens are at the top of `site/assets/css/style.css`; the Settings sheet
-  overrides colours/fonts at runtime.
+- Garden colours and spacing tokens are at the top of `site/assets/css/garden.css`; `style.css` is the base
+  both themes and the printable CV page share.
 
 ## Troubleshooting
 
@@ -181,5 +195,5 @@ alone is enough; the workflow regenerates the JSON.
   `git config --global user.name "Your Name"` and `git config --global user.email you@example.com`.
 - **Pushed but nothing deployed** — enable Pages with Source = GitHub Actions (step 4) and check the
   Actions tab for the run log.
-- **No 3D scene** — it needs WebGL and access to `cdn.jsdelivr.net` (Three.js). The page still
+- **No garden** — it needs WebAssembly SIMD (any current browser) and a web server. The page still
   renders everything else without it.

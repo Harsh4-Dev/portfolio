@@ -104,7 +104,22 @@ export function themeColor(v, fallback = 'var(--accent)') {
 export const ACCENT_CYCLE = ['var(--accent)', 'var(--accent-3)', 'var(--accent-2)', 'var(--accent-4)'];
 export const cycleColor = (i) => ACCENT_CYCLE[i % ACCENT_CYCLE.length];
 
-/** Apply Settings colours & fonts as CSS variables and load the Google Fonts. */
+/** The garden theme brings its own colours (light and dark, from the system); only its fonts are settings. */
+export function applyGardenFonts(settings) {
+  const r = document.documentElement.style;
+  const display = String(settings.garden_font_display || 'Jersey 10'), body = String(settings.garden_font_body || '');
+  r.setProperty('--font-display', `"${display}", ui-rounded, system-ui, sans-serif`);
+  if (body) r.setProperty('--font-body', `"${body}", system-ui, sans-serif`);
+  for (const [name, weights] of [[display, ''], [body, ':wght@400;600;700']]) {
+    if (!name) continue;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, '+')}${weights}&display=swap`;
+    document.head.appendChild(link);
+  }
+}
+
+/** Apply Settings colours & fonts as CSS variables and load the Google Fonts (the printable CV page uses this). */
 export function applyTheme(settings) {
   const r = document.documentElement.style;
   const set = (k, v) => v && r.setProperty(k, String(v));
@@ -188,25 +203,27 @@ export function makeText(content) {
 /** Settings switch: yes/no with a default when the row is missing or blank. */
 export const flag = (S, key, def = 'yes') => { const v = S?.[key]; return v == null || v === '' ? yes(def) : yes(v); };
 
-/** Sections visible in a given theme ('paper' | 'terminal'). */
+/** Sections visible in a given theme ('garden' | 'terminal'). */
 export const sectionsFor = (content, theme) => (content.sections || []).filter((s) => s.visible !== false && ['all', theme, ''].includes(String(s.themes || 'all').toLowerCase()));
 
-export const THEMES = ['paper', 'terminal'];
+export const THEMES = ['garden', 'terminal'];
+// a new name since the garden theme came, so choices saved on earlier visits do not hide it
+const SAVED = 'portfolio-theme';
 
 /** Which theme to show: ?theme= in the URL, then the visitor's saved choice, then Settings.theme. */
 export function resolveTheme(settings) {
-  const def = String(settings.theme || 'paper').trim().toLowerCase();
+  const def = String(settings.theme || 'garden').trim().toLowerCase();
   // theme_toggle = no means visitors cannot switch, so Settings wins over any saved or URL choice
-  if (!flag(settings, 'theme_toggle')) return THEMES.includes(def) ? def : 'paper';
+  if (!flag(settings, 'theme_toggle')) return THEMES.includes(def) ? def : 'garden';
   const url = new URLSearchParams(location.search).get('theme');
   let saved = null;
-  try { saved = localStorage.getItem('theme'); } catch { /* storage blocked */ }
+  try { saved = localStorage.getItem(SAVED); } catch { /* storage blocked */ }
   for (const t of [url, saved, def]) if (THEMES.includes(t)) return t;
-  return 'paper';
+  return 'garden';
 }
 
 export function switchTheme(theme) {
-  try { localStorage.setItem('theme', theme); } catch { /* ignore */ }
+  try { localStorage.setItem(SAVED, theme); } catch { /* ignore */ }
   const u = new URL(location.href);
   u.searchParams.set('theme', theme);
   u.hash = '';

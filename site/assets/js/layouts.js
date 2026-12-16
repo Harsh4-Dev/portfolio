@@ -1,6 +1,6 @@
 /*
  * layouts.js — node/edge layouts of real architectures from ML history.
- * Shared by the 3D scene (scene.js) and the ASCII diagram renderer (ascii-diagram.js).
+ * Shared by the pixel diagrams (garden.js) and the ASCII diagram renderer (ascii-diagram.js).
  * nodes: { p:[x,y,z], c: 0 solid ink | 1 hollow ink | 2 solid accent | 3 solid soft-ink, s: size }
  * edges: [a, b] — directed, signal flows a -> b
  */

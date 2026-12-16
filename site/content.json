@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-20T07:18:58Z",
+  "generated_at": "2026-12-16T10:45:47Z",
   "source": "content.xlsx",
   "settings": {
     "site_title": "Harshavardhan S - AI Systems Engineer",
@@ -40,8 +40,8 @@
     "scene_opacity_sections": "0.55",
     "show_grain": "yes",
     "cv_title": "Curriculum Vitae",
-    "theme": "terminal",
-    "theme_toggle": "no",
+    "theme": "garden",
+    "theme_toggle": "yes",
     "terminal_user": "harsh@portfolio",
     "terminal_bg": "#000000",
     "terminal_fg": "#ffffff",
@@ -118,14 +118,14 @@
     "term_cmd_contact": "cat contact.txt",
     "term_prompt_placeholder": "help",
     "term_keys": "h:home; p:projects; c:contact; i:invert; /:prompt; ?:help",
-    "term_help": "ls · cat <section> · open <project|n> · history · invert · theme paper · cv · email · top · clear",
+    "term_help": "ls · cat <section> · open <project|n> · history · invert · theme garden · cv · email · top · clear",
     "term_not_found": "bash: {cmd}: command not found (try help)",
     "term_no_such_file": "cat: {arg}: no such file or directory",
     "term_no_match": "open: nothing matches '{arg}' — projects: {list}",
     "term_opening": "opening {title} …",
     "term_goto": "→ {title}",
     "term_sudo": "nice try.",
-    "term_exit": "there is no escape. try theme paper.",
+    "term_exit": "there is no escape. try theme garden.",
     "term_empty_section": "{id}: no entries yet — add rows to the '{sheet}' sheet",
     "term_generated": "{note} — generated from {source} · {date}",
     "term_uptime": "up {m}m{s}s",
@@ -398,7 +398,7 @@
   "data": {
     "About": [
       {
-        "title": "Hi, I'm Harsh.",
+        "title": "Hi, I'm Harsha.",
         "description": "I'm a Computer Science undergraduate (AI & Data Science) at SASTRA and a Data Analytics intern at Roche, where I work with clinical-trial data.\n\nWhat I enjoy most is the full arc of an ML system: getting data into shape, fine-tuning a model with PEFT/DoRA, serving it fast on vLLM, and wrapping it in something people actually use. My nutrition tracker runs on a GPU box I administer myself and has 20+ daily users who never think about the model behind the camera.\n\nOutside of work I read ML history (hence this page), tinker with self-hosting, and keep a long list of things to rebuild from scratch just to understand them.",
         "order": 1
       }

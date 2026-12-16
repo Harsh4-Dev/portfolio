@@ -1,9 +1,10 @@
 /*
- * app.js — renders content.json into the page (paper theme) and wires the 3D journey to scrolling.
+ * app.js — renders content.json into the page and wires the journey to scrolling.
+ * garden.js dresses it in glass tiles over a living pond; the terminal theme has its own renderer (terminal.js).
  * Layout renderers live in RENDERERS; add one there to support a new `layout` value.
  * Every label comes from the Text sheet (T) and every part can be switched off in Settings (F).
  */
-import { loadContent, esc, slug, splitList, splitLinks, yes, dateRange, fmtDate, md, plain, themeColor, cycleColor, applyTheme, extraFields, img, hrefOf, initLiveReload, resolveTheme, switchTheme, makeText, flag, sectionsFor } from './content.js';
+import { loadContent, esc, slug, splitList, splitLinks, yes, dateRange, fmtDate, md, plain, themeColor, cycleColor, applyGardenFonts, extraFields, img, hrefOf, initLiveReload, resolveTheme, switchTheme, makeText, flag, sectionsFor } from './content.js';
 import { doodle, guessIcon } from './doodles.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,7 +13,7 @@ const el = (html) => { const t = document.createElement('template'); t.innerHTML
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let C, S, T, F, SECTIONS, JOURNEY, ERA_BY_ID, LINKS, scene = null, currentShape = null, currentMode = 'hero';
+let C, S, T, F, THEME, SECTIONS, JOURNEY, ERA_BY_ID, LINKS, garden = null;
 
 // ---------------------------------------------------------------- small render helpers
 const iconOf = (v, cls = '', fallback = '') => doodle(v || fallback, cls) || (v ? `<span class="doodle doodle-emoji ${cls}">${esc(v)}</span>` : '');
@@ -162,13 +163,14 @@ function renderNav() {
   if (!F('show_nav')) { nav.remove(); return; }
   const ctaHref = hrefOf(S.secondary_cta_link || 'cv.html');
   const cta = S.secondary_cta_label && !(isCvLink(ctaHref) && !cvEnabled()) ? `<a class="btn btn-sm nav-cta" href="${esc(ctaHref)}">${doodle('download')}${esc(S.secondary_cta_label)}</a>` : '';
-  const toggle = F('theme_toggle') ? `<button class="btn btn-sm nav-cta theme-toggle" id="theme-toggle" title="Switch to the terminal theme">${doodle('code')}${esc(T('paper_theme_toggle', 'Terminal'))}</button>` : '';
+  const toggle = F('theme_toggle') ? `<button class="btn btn-sm nav-cta theme-toggle" data-theme="terminal" title="Switch to the terminal theme">${doodle('code')}${esc(T('paper_theme_toggle', 'Terminal'))}</button>` : '';
+  const history = F('show_history_page') ? `<a href="history.html">${esc(T('garden_history', 'History'))}</a>` : '';
   const links = SECTIONS.filter((s) => s.show_in_nav !== false);
   nav.innerHTML = `
     <a class="logo" href="#top" aria-label="${esc(T('paper_footer_top', 'Back to top'))}"><span class="logo-mark">${doodle('circle')}${esc(S.initials || (S.name || 'P').split(' ').map((w) => w[0]).join('').slice(0, 2))}</span><span class="logo-name">${esc(S.first_name || S.name || '')}</span></a>
     <button class="burger" id="burger" aria-label="${esc(T('paper_menu', 'Menu'))}" aria-expanded="false">${doodle('menu')}</button>
-    <nav class="nav-links" id="nav-links">${links.map((s) => `<a href="#${esc(slug(s.id))}" data-for="${esc(slug(s.id))}">${esc(s.nav_label || s.title)}</a>`).join('')}${cta}${toggle}</nav>`;
-  $('#theme-toggle')?.addEventListener('click', () => switchTheme('terminal'));
+    <nav class="nav-links" id="nav-links">${links.map((s) => `<a href="#${esc(slug(s.id))}" data-for="${esc(slug(s.id))}">${esc(s.nav_label || s.title)}</a>`).join('')}${history}${cta}${toggle}</nav>`;
+  $$('.theme-toggle', nav).forEach((b) => b.addEventListener('click', () => switchTheme(b.dataset.theme)));
   $('#burger').addEventListener('click', () => { nav.classList.toggle('open'); $('#burger').setAttribute('aria-expanded', nav.classList.contains('open')); });
   $('#nav-links').addEventListener('click', (e) => { if (e.target.tagName === 'A') nav.classList.remove('open'); });
   addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 30), { passive: true });
@@ -212,15 +214,13 @@ function renderHero() {
   </section>`);
 }
 
-function renderSection(sec, i) {
+function renderSection(sec) {
   const items = C.data[sec.id] || [];
   const era = eraOf(sec.era);
   const render = RENDERERS[sec.layout] || RENDERERS.cards;
   const body = items.length || sec.layout === 'text' ? render(sec, items) : `<p class="empty">${esc(T('paper_empty_section', "Nothing here yet — add rows to the '{id}' sheet.", { id: sec.id }))}</p>`;
-  const decor = ['sparkle', 'star', 'plus', 'squiggle', 'wave'][i % 5];
   return el(`<section class="section layout-${esc(sec.layout)}" id="${esc(slug(sec.id))}" data-era="${esc(sec.era || '')}">
     <div class="wrap">
-      ${doodle(decor, 'decor draw reveal')}
       <header class="section-head reveal draw">
         ${era ? `<div class="era-chip" title="${esc(era.insight)}"><span class="year">${esc(era.year)}</span><span>${esc(era.title)}</span></div>` : ''}
         ${sec.eyebrow ? `<p class="eyebrow">${doodle(sec.doodle)}${esc(sec.eyebrow)}</p>` : ''}
@@ -306,24 +306,13 @@ function initRoles() {
   setTimeout(type, 1800);
 }
 
-function initTilt() {
-  if (reduced || matchMedia('(hover: none)').matches) return;
-  $$('.card').forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      card.style.setProperty('--tilt-y', `${x * 6}deg`); card.style.setProperty('--tilt-x', `${-y * 6}deg`);
-    });
-    card.addEventListener('pointerleave', () => { card.style.setProperty('--tilt-y', '0deg'); card.style.setProperty('--tilt-x', '0deg'); });
-  });
-}
-
 function initModal() {
   const modal = $('#modal'), content = $('#modal-content');
   $('#modal-close').innerHTML = doodle('close');
   $('#modal-close').setAttribute('aria-label', T('paper_modal_close', 'Close'));
-  const open = (html) => { content.innerHTML = html; modal.hidden = false; document.body.classList.add('modal-open'); $('#modal-close').focus(); };
-  const close = () => { modal.hidden = true; document.body.classList.remove('modal-open'); };
+  let back = null;
+  const open = (html) => { back = document.activeElement; content.innerHTML = html; modal.hidden = false; document.body.classList.add('modal-open'); $('#modal-close').focus(); };
+  const close = () => { modal.hidden = true; document.body.classList.remove('modal-open'); back?.focus?.({ preventScroll: true }); };
   $('#modal-close').addEventListener('click', close);
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
@@ -339,7 +328,6 @@ function initModal() {
       <div class="modal-body">${md(it.description || it.summary)}</div>
       ${tagsHtml(it)}${metaHtml(it)}
       <div class="modal-foot">${linksHtml(it, false)}</div>`);
-    scene?.burst(30);
   };
   if (F('paper_modal')) {
     $$('.card').forEach((card) => {
@@ -361,8 +349,7 @@ function initJourney() {
     if (eraId && eraId !== activeEra) {
       activeEra = eraId;
       const era = eraOf(eraId);
-      currentShape = era?.shape || 'constellation';
-      scene?.setShape(currentShape);
+      garden?.setShape(era?.shape || 'constellation');
       let seen = false;
       railItems.forEach((li) => { const isIt = li.dataset.era === eraId; li.classList.toggle('active', isIt); li.classList.toggle('done', !isIt && !seen); if (isIt) seen = true; });
     }
@@ -373,8 +360,6 @@ function initJourney() {
     entries.forEach((e) => {
       if (!e.isIntersecting) return;
       const isHero = e.target.id === 'top';
-      currentMode = isHero ? 'hero' : 'aside';
-      scene?.setMode(currentMode);
       rail?.classList.toggle('show', !isHero);
       activate(isHero ? hero?.id : (e.target.dataset.era || activeEra), isHero ? null : e.target.id);
     });
@@ -382,24 +367,6 @@ function initJourney() {
   io.observe($('#top'));
   $$('.section').forEach((s) => io.observe(s));
   activate(hero?.id, null);
-}
-
-async function initScene() {
-  try {
-    const { createScene } = await import('./scene.js');
-    scene = createScene($('#scene'), {
-      palette: { paper: S.color_paper, paper2: S.color_paper_2, ink: S.color_ink, accent: S.color_accent, accent2: S.color_accent_2, accent3: S.color_accent_3, accent4: S.color_accent_4 },
-      density: S.scene_density || 'medium',
-      asideOpacity: parseFloat(S.scene_opacity_sections) || 0.55,
-    });
-    window.__scene = scene; // handy for debugging in devtools
-    const hero = heroEra();
-    setTimeout(() => { scene.setMode(currentMode); scene.setShape(currentShape || hero?.shape || 'perceptron', { duration: 2.2 }); }, 350);
-    addEventListener('click', (e) => { if (!e.target.closest('a, button, .card, .modal')) scene.burst(18); });
-  } catch (err) {
-    console.warn('3D scene unavailable (offline or WebGL disabled):', err);
-    $('#scene').remove();
-  }
 }
 
 function showError(err) {
@@ -413,38 +380,37 @@ async function main() {
   S = C.settings || {};
   T = makeText(C);
   F = (key, def = 'yes') => flag(S, key, def);
-  if (resolveTheme(S) === 'terminal') {
+  THEME = resolveTheme(S);
+  document.documentElement.classList.toggle('theme-garden', THEME === 'garden');
+  if (THEME === 'terminal') {
     const mod = await import('./terminal.js');
     mod.bootTerminal(C);
     return;
   }
-  document.body.classList.add('theme-paper');
   JOURNEY = C.journey || [];
   ERA_BY_ID = Object.fromEntries(JOURNEY.map((j) => [j.id, j]));
   LINKS = C.links || [];
-  SECTIONS = sectionsFor(C, 'paper');
-  applyTheme(S);
+  SECTIONS = sectionsFor(C, THEME);
+  applyGardenFonts(S);
   document.title = S.site_title || S.name || 'Portfolio';
   $('meta[name="description"]').content = S.seo_description || S.headline || '';
-  if (!F('show_grain')) document.body.classList.add('no-grain');
   const skip = $('.skip'); if (skip) skip.textContent = T('paper_skip', 'Skip to content');
-  if (!F('show_scene', 'yes')) $('#scene')?.remove();
 
   renderNav();
   const main = $('#main');
   main.innerHTML = '';
   main.appendChild(renderHero());
   const wrap = el('<div id="content"></div>');
-  SECTIONS.forEach((s, i) => wrap.appendChild(renderSection(s, i)));
+  SECTIONS.forEach((s) => wrap.appendChild(renderSection(s)));
   main.appendChild(wrap);
   renderRail();
   renderFooter();
 
-  if ($('#scene')) initScene();
+  const { startGarden } = await import('./garden.js');
+  garden = window.__garden = startGarden({ T, F, reduced, heroShape: heroEra()?.shape || 'perceptron' });
   initReveal();
   initCounters();
   initRoles();
-  initTilt();
   initModal();
   initJourney();
   initLiveReload();

@@ -21,7 +21,7 @@ body.theme-terminal {
   cursor: default;
 }
 body.theme-terminal.inverted { --t-bg: #ffffff; --t-fg: #000000; --t-dim: #6a6a6a; --t-faint: #d6d6d6; color-scheme: light; }
-body.theme-terminal .grain, body.theme-terminal .rail, body.theme-terminal #footer, body.theme-terminal .skip, body.theme-terminal #scene { display: none !important; }
+body.theme-terminal .rail, body.theme-terminal #footer, body.theme-terminal .skip { display: none !important; }
 body.theme-terminal ::selection { background: var(--t-accent); color: #000; }
 body.theme-terminal a { color: var(--t-fg); text-decoration: none; }
 body.theme-terminal a:hover { color: var(--t-accent); }
@@ -48,7 +48,7 @@ body.inverted .scanlines { display: none; }
 }
 .term-bar .title { color: var(--t-dim); }
 .term-bar .title b { color: var(--t-fg); font-weight: 400; }
-.term-tabs { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0 var(--lh); }
+.term-tabs { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0 calc(var(--lh) * 0.6); }
 .term-tabs a, .term-tabs button { all: unset; cursor: pointer; color: var(--t-dim); }
 .term-tabs a::before, .term-tabs button::before { content: "["; color: var(--t-faint); } .term-tabs a::after, .term-tabs button::after { content: "]"; color: var(--t-faint); }
 .term-tabs a:hover, .term-tabs a.active, .term-tabs button:hover { color: var(--t-accent); }

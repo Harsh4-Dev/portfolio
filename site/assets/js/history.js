@@ -1,5 +1,5 @@
 /* history.js — the ML-history page for the terminal theme: eras on the left, the architecture drawn in ASCII on the right. */
-import { loadContent, esc, makeText, flag } from './content.js';
+import { loadContent, esc, makeText } from './content.js';
 import { AsciiDiagram } from './ascii-diagram.js';
 import { scramble } from './ascii-fx.js';
 
@@ -27,8 +27,6 @@ async function main() {
   $('#hist-cmd').textContent = T('hist_cmd', 'cat history.md');
   $('#hist-hint').textContent = T('hist_hint', 'every diagram is a real architecture. ↑ ↓ or click to switch, it dissolves into dust and the next one condenses.');
   $('#tab-portfolio').textContent = T('hist_tab_portfolio', 'portfolio');
-  const tabPaper = $('#tab-paper');
-  if (flag(S, 'theme_toggle')) tabPaper.textContent = T('hist_tab_paper', 'paper'); else tabPaper.remove();
 
   const eras = C.journey || [];
   const list = $('#hist-list');
@@ -51,7 +49,7 @@ async function main() {
   addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'j') { e.preventDefault(); show(cur + 1, true); }
     if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'k') { e.preventDefault(); show(cur - 1, true); }
-    if (e.key === 'h' || e.key === 'Escape') location.href = 'index.html?theme=terminal';
+    if (e.key === 'h' || e.key === 'Escape') location.href = 'index.html';
   });
   setTimeout(() => show(0), 300);
   timer = setInterval(() => show(cur + 1), 10000);

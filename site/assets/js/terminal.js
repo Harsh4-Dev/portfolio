@@ -109,7 +109,7 @@ function renderBar() {
   const tabs = SECTIONS.filter((s) => s.show_in_nav !== false).map((s) => { const label = (s.nav_label || fileName(s)).toLowerCase(); return `<a href="#${esc(slug(s.id))}" data-for="${esc(slug(s.id))}" data-text="${esc(label)}">${esc(label)}</a>`; });
   if (historyEnabled()) tabs.push(`<a href="history.html" data-text="${esc(T('term_tab_history', 'history'))}">${esc(T('term_tab_history', 'history'))}</a>`);
   if (cvEnabled()) tabs.push(`<a href="cv.html" data-text="${esc(T('term_tab_cv', 'cv'))}">${esc(T('term_tab_cv', 'cv'))}</a>`);
-  if (F('theme_toggle')) tabs.push(`<button id="theme-toggle" data-text="${esc(T('term_tab_paper', 'paper'))}" title="Switch to the paper theme">${esc(T('term_tab_paper', 'paper'))}</button>`);
+  if (F('theme_toggle')) { const label = T('term_tab_garden', 'garden'); tabs.push(`<button class="theme-toggle" data-theme="garden" data-text="${esc(label)}" title="Switch to the garden theme">${esc(label)}</button>`); }
   return el(`<header class="term-bar" id="term-bar">
     <span class="title">${esc(T('term_title', '{user}:~/portfolio', { user: PS })).replace(esc(PS), `<b>${esc(PS)}</b>`)}</span>
     <button class="term-menu" id="term-menu" aria-label="Menu">${esc(T('term_menu', 'menu'))}</button>
@@ -377,7 +377,7 @@ function initCli() {
   const findSection = (q) => SECTIONS.find((s) => [s.id, s.title, fileName(s), s.nav_label].some((v) => v && norm(v) === q)) || SECTIONS.find((s) => fileName(s).startsWith(q) || norm(s.id).startsWith(q));
   const goto = (id) => document.getElementById(id)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
   const gotoLayout = (layout) => { const s = SECTIONS.find((x) => x.layout === layout); if (s) goto(slug(s.id)); };
-  const help = () => say(esc(T('term_help', 'ls · cat <section> · open <project|n> · history · invert · theme paper · cv · email · top · clear')).replace(/(^|·\s*)([a-z]+)/g, '$1<span class="acc">$2</span>'));
+  const help = () => say(esc(T('term_help', 'ls · cat <section> · open <project|n> · history · invert · theme garden · cv · email · top · clear')).replace(/(^|·\s*)([a-z]+)/g, '$1<span class="acc">$2</span>'));
   const run = (raw) => {
     const line = raw.trim();
     if (!line) return;
@@ -402,7 +402,7 @@ function initCli() {
       }
       case 'history': if (historyEnabled()) location.href = 'history.html'; else say(esc(T('term_not_found', 'bash: {cmd}: command not found (try help)', { cmd })), 'err'); break;
       case 'invert': case 'i': invert(); break;
-      case 'theme': if ((arg === 'paper' || arg === 'light') && F('theme_toggle')) switchTheme('paper'); else say('usage: theme paper', 'dim'); break;
+      case 'theme': if (['garden', 'koi'].includes(arg) && F('theme_toggle')) switchTheme('garden'); else say('usage: theme garden', 'dim'); break;
       case 'cv': case 'resume': if (cvEnabled()) location.href = 'cv.html'; else if (S.resume_url) location.href = hrefOf(S.resume_url); break;
       case 'email': case 'mail': case 'contact': if (S.email) location.href = `mailto:${S.email}`; else gotoLayout('contact'); break;
       case 'top': case 'home': goto('top'); break;
@@ -411,7 +411,7 @@ function initCli() {
       case 'date': say(esc(new Date().toString())); break;
       case 'pwd': say('/home/' + esc(String(PS).split('@')[0]) + '/portfolio'); break;
       case 'sudo': say(esc(T('term_sudo', 'nice try.')), 'dim'); break;
-      case 'exit': case 'quit': say(esc(T('term_exit', 'there is no escape. try theme paper.')), 'dim'); break;
+      case 'exit': case 'quit': say(esc(T('term_exit', 'there is no escape. try theme garden.')), 'dim'); break;
       default: {
         const s = findSection(norm(cmd));
         if (s) { goto(slug(s.id)); say(esc(T('term_goto', '→ {title}', { title: s.title }))); } else say(esc(T('term_not_found', 'bash: {cmd}: command not found (try help)', { cmd })), 'err');
@@ -505,7 +505,7 @@ export async function bootTerminal(content) {
   if (F('show_prompt') || F('show_status_bar')) document.body.appendChild(renderCli());
   if (F('terminal_scanlines')) document.body.appendChild(el('<div class="scanlines" aria-hidden="true"></div>'));
 
-  $('#theme-toggle')?.addEventListener('click', () => switchTheme('paper'));
+  document.querySelectorAll('.theme-toggle').forEach((b) => b.addEventListener('click', () => switchTheme(b.dataset.theme)));
   $('#term-menu')?.addEventListener('click', () => $('#term-bar')?.classList.toggle('open'));
   $('#term-tabs')?.addEventListener('click', (e) => { if (e.target.tagName === 'A') $('#term-bar')?.classList.remove('open'); });
 

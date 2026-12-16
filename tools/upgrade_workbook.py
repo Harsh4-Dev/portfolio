@@ -27,7 +27,7 @@ XLSX = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "content.xlsx"
 HDR_FILL = PatternFill("solid", fgColor="2A2622")
 HDR_FONT = Font(bold=True, color="F7EFE1")
 COLUMN_DEFAULTS = {"themes": "all", "show_in_nav": "yes", "show_in_cv": "yes", "visible": "yes"}
-COLUMN_OPTIONS = {"themes": ["all", "paper", "terminal"], "show_in_nav": YESNO, "show_in_cv": YESNO, "visible": YESNO}
+COLUMN_OPTIONS = {"themes": ["all", "garden", "terminal"], "show_in_nav": YESNO, "show_in_cv": YESNO, "visible": YESNO}
 
 
 def header_cell(ws, col, name):

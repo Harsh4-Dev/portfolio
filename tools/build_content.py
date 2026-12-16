@@ -26,6 +26,7 @@ DEFAULT_JSON = ROOT / "site" / "content.json"
 LAYOUTS = {"timeline", "cards", "tags", "stats", "text", "list", "gallery", "table", "contact"}
 SHAPES = {"neuron", "perceptron", "mlp", "cnn", "deep", "transformer", "constellation"}
 META_SHEETS = {"settings", "sections", "journey", "links", "text"}
+THEMES = ("garden", "terminal")
 TRUE_WORDS = {"yes", "y", "true", "1", "x", "on"}
 
 # ------------------------------------------------------------------ minimal xlsx reader
@@ -369,15 +370,17 @@ def plan(content: dict) -> dict:
         v = S.get(k, d)
         return truthy(v) if str(v) != "" else truthy(d)
 
-    theme = str(S.get("theme", "paper")).strip().lower() or "paper"
+    theme = str(S.get("theme", "")).strip().lower()
+    if theme not in THEMES:
+        theme = "garden"
     toggle = flag("theme_toggle")
     show_hist = flag("show_history_page", S.get("terminal_history", "yes"))
     pages = ["index.html"]
     if flag("show_cv_page"):
         pages.append("cv.html")
-    if show_hist and (theme == "terminal" or toggle):
+    if show_hist:
         pages.append("history.html")
-    secs = {t: [s["id"] for s in content["sections"] if s["visible"] and s.get("themes", "all") in ("all", t)] for t in ("paper", "terminal")}
+    secs = {t: [s["id"] for s in content["sections"] if s["visible"] and s.get("themes", "all") in ("all", t)] for t in THEMES}
     return {"theme": theme, "theme_toggle": toggle, "pages": pages, "sections": secs,
             "cv_sections": [s["id"] for s in content["sections"] if s["visible"] and s.get("show_in_cv", True)]}
 
@@ -402,15 +405,17 @@ def plan(content: dict) -> dict:
         v = S.get(k, d)
         return truthy(v) if str(v) != "" else truthy(d)
 
-    theme = str(S.get("theme", "paper")).strip().lower() or "paper"
+    theme = str(S.get("theme", "")).strip().lower()
+    if theme not in THEMES:
+        theme = "garden"
     toggle = flag("theme_toggle")
     show_hist = flag("show_history_page", S.get("terminal_history", "yes"))
     pages = ["index.html"]
     if flag("show_cv_page"):
         pages.append("cv.html")
-    if show_hist and (theme == "terminal" or toggle):
+    if show_hist:
         pages.append("history.html")
-    secs = {t: [s["id"] for s in content["sections"] if s["visible"] and s.get("themes", "all") in ("all", t)] for t in ("paper", "terminal")}
+    secs = {t: [s["id"] for s in content["sections"] if s["visible"] and s.get("themes", "all") in ("all", t)] for t in THEMES}
     return {"theme": theme, "theme_toggle": toggle, "pages": pages, "sections": secs,
             "cv_sections": [s["id"] for s in content["sections"] if s["visible"] and s.get("show_in_cv", True)]}
 
@@ -431,7 +436,7 @@ def write_theme_boot(content: dict, site_dir: Path) -> Path | None:
     """Write assets/js/theme-boot.js so the first paint already uses the right background.
 
     Generated (never hand-edited): it carries the default theme and whether visitors may switch,
-    so a terminal-themed site does not flash cream while content.json is still loading.
+    so a terminal- or garden-themed site does not flash cream while content.json is still loading.
     """
     S = content["settings"]
     pl = plan(content)
@@ -443,14 +448,15 @@ def write_theme_boot(content: dict, site_dir: Path) -> Path | None:
         f"    var def = {json.dumps(pl['theme'])}, locked = {'false' if pl['theme_toggle'] else 'true'}, pick = def;\n"
         "    if (!locked) {\n"
         "      var u = new URLSearchParams(location.search).get('theme'), s = null;\n"
-        "      try { s = localStorage.getItem('theme'); } catch (e) { /* storage blocked */ }\n"
-        "      var ok = function (v) { return v === 'paper' || v === 'terminal'; };\n"
+        "      try { s = localStorage.getItem('portfolio-theme'); } catch (e) { /* storage blocked */ }\n"
+        "      var ok = function (v) { return v === 'garden' || v === 'terminal'; };\n"
         "      pick = ok(u) ? u : ok(s) ? s : def;\n"
         "    }\n"
         "    if (pick === 'terminal') {\n"
         f"      document.documentElement.style.background = {json.dumps(bg)};\n"
         "      document.documentElement.classList.add('pre-terminal');\n"
         "    }\n"
+        "    if (pick === 'garden') document.documentElement.classList.add('theme-garden');\n"
         "  } catch (e) { /* never block the page */ }\n"
         "})();\n"
     )

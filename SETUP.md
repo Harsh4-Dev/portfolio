@@ -66,11 +66,11 @@ The dashboard's **Will publish** line reflects your choices immediately.
 
 | `theme` | Look |
 |---|---|
-| `paper` | cream paper, ink doodles, 3D diagrams that dissolve into dust |
+| `garden` | liquid-glass tiles over a living pixel-art koi pond. A new pond on every load, the garden at the visitor's time of day, light / dark tiles from their system, a corner button that hides the page |
 | `terminal` | black & white CLI with one yellow: boot sequence, typed commands, ASCII banner / portrait, animated character field, shortcuts, a working prompt. ML history on its own page (`history.html`) |
 
 Visitors can switch with the toggle in the header (disable with `theme_toggle` = no). While
-previewing you can also force one with `?theme=terminal` or `?theme=paper` in the URL. Terminal
+previewing you can also force one with `?theme=garden` or `?theme=terminal` in the URL. Terminal
 colours and the monospace font are the `terminal_*` settings.
 
 ## 5. Publish to GitHub Pages
@@ -128,6 +128,6 @@ workbook on every save and on every deploy.
 | Publish: "Please tell me who you are" | Run the two `git config --global` commands from step 5.1. |
 | Publish: authentication failed | Sign in when Git asks, or create a personal access token on GitHub and use it as the password. |
 | Pushed, but the site is not updating | Settings → Pages → Source must be **GitHub Actions**. Then check the Actions tab for a red run. |
-| No 3D / ASCII scene | Needs WebGL and access to `cdn.jsdelivr.net`. The rest of the page works without it. |
+| No garden behind the page | Needs WebAssembly SIMD (any current browser) and a web server. The rest of the page works without it. |
 | Fonts look different offline | Google Fonts are fetched at view time; offline the system fallbacks are used. |
 | Windows says `python` is not recognised | Install Python from python.org and tick "Add python.exe to PATH", or use `py studio.py`. |

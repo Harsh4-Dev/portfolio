@@ -1,0 +1,276 @@
+/*
+ * garden.js — the koi garden theme. app.js renders the page;
+ * this file puts a living pixel-art garden behind it (site/koi/), turns the content into liquid-glass
+ * tiles (glass.js), and adds the corner button that clears everything away so only the garden is left.
+ */
+import { GlassLayer, PondSource } from './glass.js';
+import { LAYOUTS } from './layouts.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement;
+
+/** What becomes a tile. The first list scrolls with the page, the second stays in the window. */
+const PAGE_TILES = `.hero-copy, .era-note, .scroll-cue, .section-head, .text-body, .portrait, .stat, .tl-item, .card, .tag-group,
+  .list-item, .gallery figure, .table-wrap, .contact > div:first-child, .contact-link, .section-cta .btn, .empty, .footer .wrap`;
+const FIXED_TILES = '.nav, .rail, .dock-btn';
+
+// limit: how dark (light theme) or how bright (dark theme) the glass may get behind text, as relative luminance
+const GLASS = {
+  light: { dark: false, color: [0.93, 0.965, 0.95], tint: 0.12, limit: 0.56, frost: 0.84 },
+  dark: { dark: true, color: [0.03, 0.08, 0.12], tint: 0.26, limit: 0.055, frost: 0.82 },
+};
+const between = (a, b) => a + Math.random() * (b - a);
+const isDark = matchMedia('(prefers-color-scheme: dark)');
+// people who ask their system for less transparency get a denser middle; the rim still bends the water
+const lessClear = matchMedia('(prefers-reduced-transparency: reduce)');
+/** The garden keeps the visitor's own time: open the page at night and it is night there too. */
+const localHour = () => { const d = new Date(); return +(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600).toFixed(3); };
+const REAL_TIME = 1 / 120; // at speed 1 a garden day lasts 12 minutes, so this is the pace of a real day
+
+/** A new garden for every page load: new ground, house, plants, fish and season. A little more water than usual. */
+function newScene(small) {
+  const seed = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
+  return new URLSearchParams({
+    seed,
+    coverage: between(0.64, 0.68).toFixed(3),
+    winding: between(0.45, 0.8).toFixed(2),
+    season: Math.floor(Math.random() * 4),
+    hour: localHour(),
+    speed: REAL_TIME.toFixed(5),
+    koi: small ? 14 : 24,
+    canvas: small ? 0 : 1,
+  }).toString();
+}
+
+// ---------------------------------------------------------------- the era diagrams, as pixels
+
+/** Draws the architectures of layouts.js on a tiny canvas. New shapes grow out of the old one. */
+function pixelDiagram(canvas, still) {
+  const W = (canvas.width = 104), H = (canvas.height = 64), g = canvas.getContext('2d');
+  let from = [], to = [], edges = [], t0 = 0, busy = false, visible = true;
+  const place = ({ nodes }) => {
+    const pts = nodes.map(({ p: [x, y, z], c, s }) => ({ x: x + z * 0.34, y: -y + z * 0.2, c, s }));
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const k = Math.min((W - 12) / (x1 - x0 || 1), (H - 12) / (y1 - y0 || 1));
+    return pts.map((p) => ({ ...p, x: W / 2 + (p.x - (x0 + x1) / 2) * k, y: H / 2 + (p.y - (y0 + y1) / 2) * k }));
+  };
+  const line = (a, b) => {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))));
+    for (let i = 0; i <= n; i++) g.fillRect(Math.round(a.x + (b.x - a.x) * i / n), Math.round(a.y + (b.y - a.y) * i / n), 1, 1);
+  };
+  function draw(now) {
+    busy = false;
+    const t = still ? 1 : Math.min(1, Math.max(0, now - t0) / 900), e = 1 - (1 - t) ** 3;
+    const css = getComputedStyle(canvas), ink = css.color, accent = css.getPropertyValue('--accent');
+    const at = to.map((n, i) => {
+      const o = from.length ? from[i % from.length] : { x: W / 2, y: H / 2 };
+      return { ...n, x: o.x + (n.x - o.x) * e, y: o.y + (n.y - o.y) * e };
+    });
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = ink;
+    g.globalAlpha = (edges.length > 60 ? 0.16 : 0.3) * e;
+    for (const [a, b] of edges) line(at[a], at[b]);
+    g.globalAlpha = 1;
+    if (t === 1 && !still) {
+      // signals on their way
+      g.fillStyle = accent;
+      for (let k = 0; k < 5; k++) {
+        const s = now / 900 + k * 0.37, [a, b] = edges[(Math.floor(s) * 31 + k * 17) % edges.length], f = s % 1;
+        g.fillRect(Math.round(at[a].x + (at[b].x - at[a].x) * f), Math.round(at[a].y + (at[b].y - at[a].y) * f), 2, 2);
+      }
+    }
+    for (const n of at) {
+      const r = n.s > 0.9 ? 6 : n.s > 0.45 ? 4 : n.s > 0.38 ? 3 : 2, x = Math.round(n.x - r / 2), y = Math.round(n.y - r / 2);
+      g.fillStyle = n.c === 2 ? accent : ink;
+      g.fillRect(x, y, r, r);
+      if (n.c === 1 && r > 2) g.clearRect(x + 1, y + 1, r - 2, r - 2);
+    }
+    if (!still && visible) { busy = true; setTimeout(() => requestAnimationFrame(draw), 50); }
+  }
+  const start = () => { if (!busy && to.length) { busy = true; requestAnimationFrame(draw); } };
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }).observe(canvas);
+  isDark.addEventListener('change', () => setTimeout(start, 60));
+  return {
+    setShape(name) {
+      const layout = (LAYOUTS[name] || LAYOUTS.constellation)();
+      from = to; to = place(layout); edges = layout.edges; t0 = performance.now();
+      start();
+    },
+  };
+}
+
+// ---------------------------------------------------------------- start
+
+export function startGarden({ T, F, reduced, heroShape }) {
+  const small = Math.min(innerWidth, innerHeight) < 700;
+  const rail = $('#rail'), modal = $('#modal');
+
+  // --- what only this theme has: pixel diagrams and the dock in the corner
+  const addDiagram = (host) => {
+    const c = document.createElement('canvas');
+    c.className = 'pixel-diagram';
+    c.setAttribute('aria-hidden', 'true');
+    host.prepend(c);
+    return pixelDiagram(c, reduced);
+  };
+  const note = $('#era-note');
+  if (note && F('show_scene')) addDiagram(note).setShape(heroShape);
+  const railDiagram = rail && F('show_scene') ? addDiagram(rail) : null;
+
+  const dock = document.createElement('div');
+  dock.className = 'dock';
+  dock.innerHTML = `<p class="dock-hint" id="dock-hint" role="status"></p>
+    <button type="button" class="dock-btn" id="dock-feed" hidden></button>
+    <button type="button" class="dock-btn" id="dock-toggle" aria-keyshortcuts="Escape"><span class="dock-icon" aria-hidden="true"></span><span class="dock-label"></span></button>`;
+  document.body.append(dock);
+  const toggle = $('#dock-toggle'), feed = $('#dock-feed'), hint = $('#dock-hint');
+  feed.textContent = T('garden_feed', 'Feed the koi');
+  const label = (on) => {
+    $('.dock-label', toggle).textContent = on ? T('garden_show', 'Show the page') : T('garden_hide', 'See only the garden');
+    toggle.title = on ? T('garden_show_title', 'Bring the page back (Esc)') : T('garden_hide_title', 'Hide the page and look at the garden');
+  };
+  label(false);
+  // past the hero the button folds to its icon, out of the way of the text
+  const fold = () => dock.classList.toggle('folded', scrollY > innerHeight * 0.4 && !watching);
+
+  let watching = false;
+  addEventListener('scroll', fold, { passive: true });
+
+  // --- tiles, and the two canvases that paint their glass
+  for (const el of [...$$(PAGE_TILES), ...$$(FIXED_TILES), $('.modal-card')]) el.classList.add('tile');
+  const pageGlass = document.createElement('div');
+  pageGlass.className = 'glass-page';
+  const pageCanvas = document.createElement('canvas'), windowCanvas = document.createElement('canvas');
+  pageGlass.append(pageCanvas);
+  windowCanvas.className = 'glass-fixed';
+  for (const c of [pageGlass, windowCanvas]) { c.setAttribute('aria-hidden', 'true'); document.body.append(c); }
+
+  // --- the garden, after the text has been painted: building a world takes about half a second
+  let layers = [], pond = null, mouse = null, raf = 0;
+  const koi = document.createElement('koi-sanctuary');
+  for (const [k, v] of Object.entries({ background: '', nametags: 'false', fps: '30', title: T('garden_title', 'A pixel-art koi garden'), scene: newScene(small) })) koi.setAttribute(k, v);
+  const plant = () => {
+    const s = document.createElement('script');
+    s.src = new URL('../../koi/koi-sanctuary.js', import.meta.url).href;
+    s.onload = () => document.body.prepend(koi);
+    s.onerror = () => console.warn('The garden could not be loaded; the page keeps its plain background.');
+    document.head.append(s);
+  };
+  requestAnimationFrame(() => setTimeout(plant, 60));
+  const frame = () => koi.shadowRoot?.querySelector('iframe');
+
+  const themeNow = () => {
+    const g = isDark.matches ? GLASS.dark : GLASS.light;
+    return lessClear.matches ? { ...g, tint: g.tint + 0.18, frost: 1 } : g;
+  };
+  const revealed = (el) => { const r = el.closest('.reveal'); return !r || r.classList.contains('in'); };
+  function windowTileReady(el) {
+    if (!modal.hidden) return false; // the dialog has this layer to itself
+    if (el.closest('.dock')) return !el.hidden;
+    return !watching && (el !== rail || rail.classList.contains('show'));
+  }
+
+  function startGlass() {
+    pond = new PondSource(frame());
+    const make = (canvas, fixed) => {
+      canvas.addEventListener('webglcontextlost', stopGlass, { once: true });
+      const l = new GlassLayer({ canvas, source: pond, fixed, theme: themeNow(), reduced });
+      layers.push(l);
+      return l;
+    };
+    const page = make(pageCanvas, false), win = make(windowCanvas, true);
+    for (const el of $$(PAGE_TILES)) page.add(el, { ready: () => !watching && revealed(el) });
+    for (const el of $$(FIXED_TILES)) win.add(el, { ready: () => windowTileReady(el) });
+    // queued behind the garden's own step, so the glass is painted in the same frame as the water
+    const { win: w } = pond;
+    const loop = (now) => {
+      raf = w.requestAnimationFrame(loop);
+      for (const l of layers) l.frame(now, mouse);
+    };
+    raf = w.requestAnimationFrame(loop);
+    root.classList.add('glass-on');
+    onDialog();
+  }
+  function stopGlass() {
+    try { pond?.win.cancelAnimationFrame(raf); } catch { /* that garden is gone */ }
+    for (const l of layers) l.destroy();
+    layers = [];
+    root.classList.remove('glass-on');
+  }
+  koi.addEventListener('koi-ready', () => {
+    stopGlass();
+    koi.classList.add('ready');
+    try {
+      startGlass();
+      frame().contentWindow.addEventListener('keydown', onKey); // keys pressed while the garden has the focus
+    } catch (e) {
+      stopGlass();
+      console.warn('The glass falls back to CSS:', e.message);
+    }
+  });
+
+  // --- the project dialog is a tile too, over a shade
+  function onDialog() {
+    const win = layers[1], card = $('.modal-card');
+    if (!win) return;
+    if (modal.hidden) win.remove(card); else win.add(card);
+    win.scrim = modal.hidden ? 0 : 0.42;
+    win.dirty = true;
+  }
+  new MutationObserver(onDialog).observe(modal, { attributes: true, attributeFilter: ['hidden'] });
+
+  // --- the tiles follow the system's light or dark mode, the sun follows the visitor's clock
+  const retint = () => { for (const l of layers) { l.theme = themeNow(); l.dirty = true; } };
+  lessClear.addEventListener('change', retint);
+  isDark.addEventListener('change', retint);
+  // the garden rests while the tab is hidden, so set its clock again on the way back
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && koi.state) koi.setTimeAndSeason({ time_of_day: localHour() }).catch(() => {});
+  });
+
+  // --- only the garden
+  let keepY = 0, hintTimer = 0;
+  function watch(on) {
+    if (on === watching) return;
+    watching = on;
+    if (on) keepY = scrollY;
+    root.classList.toggle('watching', on);
+    for (const el of [$('#nav'), $('#main'), rail, $('#footer'), $('.skip')]) if (el) el.inert = on;
+    feed.hidden = !on;
+    label(on);
+    fold();
+    koi.setAttribute('interactive', on);
+    koi.setAttribute('fps', on ? 60 : 30);
+    // reduced motion brings the garden to rest; choosing to play with it is choosing to see it move
+    if (reduced && koi.state) koi.configure({ paused: !on }).catch(() => {});
+    clearTimeout(hintTimer);
+    const touch = matchMedia('(hover: none)').matches;
+    hint.textContent = !on ? '' : touch ? T('garden_hint_touch', 'Tap the water to feed the koi.') : T('garden_hint', 'Click the water to feed the koi. Esc brings the page back.');
+    if (on) hintTimer = setTimeout(() => { hint.textContent = ''; }, 7000);
+    else scrollTo({ top: keepY, behavior: 'instant' });
+    for (const l of layers) l.dirty = true;
+    toggle.focus({ preventScroll: true });
+  }
+  function onKey(e) { if (e.key === 'Escape' && watching) { e.preventDefault(); watch(false); } }
+  toggle.addEventListener('click', () => watch(!watching));
+  feed.addEventListener('click', () => koi.feed({ pellet_count: 8, or_any: true }).catch(() => {}));
+  addEventListener('keydown', onKey);
+
+  // --- the pointer stirs the water under the page, and a click between the tiles feeds the fish
+  const touch = (type, x, y) => { if (pond) pond.pond.dispatchEvent(new pond.win.PointerEvent(type, { clientX: x, clientY: y, button: 0 })); };
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    mouse = { x: e.clientX, y: e.clientY };
+    if (!reduced && !watching) touch('pointermove', mouse.x, mouse.y);
+  }, { passive: true });
+  root.addEventListener('pointerleave', () => { mouse = null; touch('pointerleave', 0, 0); });
+  addEventListener('click', (e) => {
+    if (watching || reduced || !modal.hidden || e.target.closest?.('.tile, a, button, .modal, .dock, koi-sanctuary')) return;
+    touch('pointerdown', e.clientX, e.clientY);
+  });
+
+  // setShape is for app.js; the garden itself is for anyone curious in the console
+  return { setShape: (name) => railDiagram?.setShape(name), koi, watch };
+}
