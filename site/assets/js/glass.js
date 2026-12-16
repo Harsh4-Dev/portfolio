@@ -16,6 +16,14 @@
  * trail behind the text; the canvas of the page layer therefore sits in the document and is moved along.
  */
 
+// the garden's micro-ASCII letters (site/koi/index.html), 5 x 5 dots each, lightest to heaviest and then edge strokes
+const GLYPHS = [
+  '..... ..... ..... ..... .....', '..... ..... ..#.. ..... .....', '..... ..#.. ..... ..#.. .....', '..... ..... .###. ..... .....',
+  '..... .###. ..... .###. .....', '..#.. ..#.. ##### ..#.. ..#..', '#.#.# .###. ##### .###. #.#.#', '.#.#. ##### .#.#. ##### .#.#.',
+  '##..# ##.#. ..#.. .#.## #..##', '.###. #.### #.### #.... .####',
+  '..#.. ..#.. ..#.. ..#.. ..#..', '..... ..... ##### ..... .....', '....# ...#. ..#.. .#... #....', '#.... .#... ..#.. ...#. ....#',
+].map((g) => [...g.replaceAll(' ', '')].reduce((n, c, i) => n | (c === '#' ? 1 << i : 0), 0));
+
 const VERT = `#version 300 es
 uniform vec4 uRect;   // centre and half size of the tile, CSS px from the canvas corner
 uniform vec2 uView;   // canvas size, CSS px
@@ -29,6 +37,7 @@ void main() {
 
 const FRAG = `#version 300 es
 precision highp float;
+precision highp int;
 in vec2 p;
 out vec4 o;
 uniform vec4 uRect;
@@ -36,6 +45,8 @@ uniform vec2 uOrigin;     // centre of the tile in the window, CSS px
 uniform vec4 uPond;       // left, top, CSS px per art pixel, device px per art pixel
 uniform vec2 uArt;        // art pixels
 uniform sampler2D uSharp, uSoft;
+uniform ivec3 uAscii;     // on, device px per art pixel, device px per dot of a letter
+uniform int uGlyphs[14];
 uniform float uRadius, uBezel, uThick, uAlpha, uDpr, uFrost, uTint, uLimit, uDark, uWob, uTime, uHover;
 uniform vec2 uPointer, uLight;
 uniform vec3 uColor;
@@ -54,8 +65,24 @@ vec2 outward(vec2 q) {
   return g * vec2(q.x < 0. ? -1. : 1., q.y < 0. ? -1. : 1.);
 }
 vec2 toArt(vec2 q) { return (uOrigin + q - uPond.xy) / uPond.z; }
+// the garden's own ASCII shader once more, so the rim bends letters when the garden is drawn in letters
+vec3 texel(ivec2 q) { return texelFetch(uSharp, clamp(q / uAscii.y, ivec2(0), ivec2(uArt) - 1), 0).rgb; }
+float luma(ivec2 q) { return dot(texel(q), vec3(.3, .59, .11)); }
+vec3 letters(vec2 q) {
+  ivec2 at = max(ivec2(toArt(q) * float(uAscii.y)), ivec2(0));
+  int n = 6 * uAscii.z;
+  ivec2 cell = at / n * n, i = (at - cell) / uAscii.z;
+  float a = luma(cell + n / 4), b = luma(cell + ivec2(n * 3 / 4, n / 4)), d = luma(cell + ivec2(n / 4, n * 3 / 4)), e = luma(cell + n * 3 / 4);
+  float gx = (b + e) - (a + d), gy = (d + e) - (a + b);
+  int g = int(clamp(pow((a + b + d + e) * .25, .8) * 11., 0., 9.));
+  if (abs(gx) + abs(gy) > .34) g = abs(gx) > 2. * abs(gy) ? 10 : abs(gy) > 2. * abs(gx) ? 11 : gx * gy > 0. ? 12 : 13;
+  bool ink = i.x < 5 && i.y < 5 && ((uGlyphs[g] >> (i.y * 5 + i.x)) & 1) == 1;
+  vec3 c = texel(at);
+  return ink ? c * 1.14 + .03 : c * .8;
+}
 // crisp art pixels with one device pixel of smoothing between them
 vec3 sharp(vec2 q) {
+  if (uAscii.x == 1) return letters(q);
   vec2 t = toArt(q), f = fract(t), k = vec2(max(uPond.w, 1.));
   t = floor(t) + clamp(f * k, 0., .5) + clamp((f - 1.) * k + .5, 0., .5);
   return texture(uSharp, t / uArt).rgb;
@@ -138,6 +165,7 @@ export class PondSource {
     this.pond = this.win.document.getElementById('pond');
     this.listeners = new Set();
     this.drew = false;
+    this.ascii = false; // set by garden.js when the garden draws itself in letters
     const gl = this.pond.getContext('webgl2');
     if (gl) {
       const upload = gl.texSubImage2D;
@@ -334,6 +362,8 @@ export class GlassLayer {
     gl.uniform4f(u.uPond, left, top, scale, scale * this.dpr);
     gl.uniform2f(u.uArt, this.w, this.h);
     gl.uniform1f(u.uDpr, this.dpr);
+    gl.uniform3i(u.uAscii, this.source.ascii ? 1 : 0, Math.max(1, Math.round(this.source.pond.width / this.w)), Math.max(1, Math.round(this.source.win.devicePixelRatio || 1)));
+    gl.uniform1iv(u['uGlyphs[0]'], GLYPHS);
     gl.uniform3fv(u.uColor, th.color);
     gl.uniform1f(u.uTint, th.tint);
     gl.uniform1f(u.uLimit, th.limit);

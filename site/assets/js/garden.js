@@ -28,17 +28,22 @@ const lessClear = matchMedia('(prefers-reduced-transparency: reduce)');
 const localHour = () => { const d = new Date(); return +(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600).toFixed(3); };
 const REAL_TIME = 1 / 120; // at speed 1 a garden day lasts 12 minutes, so this is the pace of a real day
 
-/** A new garden for every page load: new ground, house, plants, fish and season. A little more water than usual. */
+/** A new garden for every page load. Everything is left to chance but the hour, and water never covers less than 57 %. */
 function newScene(small) {
   const seed = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
+  const any = () => Math.random().toFixed(2);
   return new URLSearchParams({
     seed,
-    coverage: between(0.64, 0.68).toFixed(3),
-    winding: between(0.45, 0.8).toFixed(2),
+    coverage: between(0.58, 0.74).toFixed(3), // the built garden can differ by 0.01; 0.74 is the most the garden can do
+    winding: any(), bridges: any(), rocks: any(), plants: any(), canopy: any(),
+    house: Math.floor(Math.random() * 5), // none, dojo, tea pavilion, shrine, viewing deck
     season: Math.floor(Math.random() * 4),
+    mist: Math.random() < 0.5 ? 0 : between(0, 0.7).toFixed(2), // half the days are clear
+    flow: between(0.3, 2).toFixed(2),
+    koi: Math.round(small ? between(6, 20) : between(8, 40)),
+    minnows: Math.round(between(0, small ? 60 : 120)),
     hour: localHour(),
     speed: REAL_TIME.toFixed(5),
-    koi: small ? 14 : 24,
     canvas: small ? 0 : 1,
   }).toString();
 }
@@ -103,7 +108,7 @@ function pixelDiagram(canvas, still) {
 
 // ---------------------------------------------------------------- start
 
-export function startGarden({ T, F, reduced, heroShape }) {
+export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   const small = Math.min(innerWidth, innerHeight) < 700;
   const rail = $('#rail'), modal = $('#modal');
 
@@ -122,20 +127,32 @@ export function startGarden({ T, F, reduced, heroShape }) {
   const dock = document.createElement('div');
   dock.className = 'dock';
   dock.innerHTML = `<p class="dock-hint" id="dock-hint" role="status"></p>
+    <p class="dock-pointer" id="dock-pointer" aria-hidden="true"><i>i</i><span></span><svg viewBox="0 0 9 11" width="18" height="22" shape-rendering="crispEdges"><path fill="currentColor" d="M4 0h1v7h1v-1h1v-1h1v-1h1v2h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-2h1v1h1v1h1v1h1z"/></svg></p>
     <button type="button" class="dock-btn" id="dock-feed" hidden></button>
+    <button type="button" class="dock-btn" id="dock-render"></button>
     <button type="button" class="dock-btn" id="dock-toggle" aria-keyshortcuts="Escape"><span class="dock-icon" aria-hidden="true"></span><span class="dock-label"></span></button>`;
   document.body.append(dock);
-  const toggle = $('#dock-toggle'), feed = $('#dock-feed'), hint = $('#dock-hint');
+  const toggle = $('#dock-toggle'), feed = $('#dock-feed'), render = $('#dock-render'), hint = $('#dock-hint');
   feed.textContent = T('garden_feed', 'Feed the koi');
   const label = (on) => {
     $('.dock-label', toggle).textContent = on ? T('garden_show', 'Show the page') : T('garden_hide', 'See only the garden');
     toggle.title = on ? T('garden_show_title', 'Bring the page back (Esc)') : T('garden_hide_title', 'Hide the page and look at the garden');
   };
-  label(false);
   // past the hero the button folds to its icon, out of the way of the text
   const fold = () => dock.classList.toggle('folded', scrollY > innerHeight * 0.4 && !watching);
 
-  let watching = false;
+  // theme-boot.js has hidden the page already when the garden is to be seen on its own first
+  let intro = root.classList.contains('watching'), watching = intro;
+  label(watching);
+  render.hidden = !watching;
+  // ?view=garden (the link on the GitHub profile) is for the garden alone: it stays until someone asks for the page
+  const stay = intro && new URLSearchParams(location.search).get('view') === 'garden';
+  const pointer = $('#dock-pointer');
+  $('span', pointer).textContent = T('garden_pointer', 'My portfolio is in here');
+  if (stay) {
+    $('.dock-label', toggle).textContent = T('garden_portfolio', 'See my portfolio');
+    feed.hidden = false;
+  } else pointer.remove();
   addEventListener('scroll', fold, { passive: true });
 
   // --- tiles, and the two canvases that paint their glass
@@ -149,13 +166,14 @@ export function startGarden({ T, F, reduced, heroShape }) {
 
   // --- the garden, after the text has been painted: building a world takes about half a second
   let layers = [], pond = null, mouse = null, raf = 0;
+  showStyle(false);
   const koi = document.createElement('koi-sanctuary');
-  for (const [k, v] of Object.entries({ background: '', nametags: 'false', fps: '30', title: T('garden_title', 'A pixel-art koi garden'), scene: newScene(small) })) koi.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ background: '', nametags: 'false', fps: stay ? '60' : '30', title: T('garden_title', 'A pixel-art koi garden'), scene: newScene(small), interactive: watching })) koi.setAttribute(k, v);
   const plant = () => {
     const s = document.createElement('script');
     s.src = new URL('../../koi/koi-sanctuary.js', import.meta.url).href;
     s.onload = () => document.body.prepend(koi);
-    s.onerror = () => console.warn('The garden could not be loaded; the page keeps its plain background.');
+    s.onerror = () => { console.warn('The garden could not be loaded; the page keeps its plain background.'); arrive(); };
     document.head.append(s);
   };
   requestAnimationFrame(() => setTimeout(plant, 60));
@@ -205,10 +223,12 @@ export function startGarden({ T, F, reduced, heroShape }) {
     try {
       startGlass();
       frame().contentWindow.addEventListener('keydown', onKey); // keys pressed while the garden has the focus
+      if (intro && !stay) impatient(frame().contentWindow);
     } catch (e) {
       stopGlass();
       console.warn('The glass falls back to CSS:', e.message);
     }
+    if (intro && !stay) countDown();
   });
 
   // --- the project dialog is a tile too, over a shade
@@ -231,14 +251,22 @@ export function startGarden({ T, F, reduced, heroShape }) {
   });
 
   // --- only the garden
-  let keepY = 0, hintTimer = 0;
+  let keepY = null, hintTimer = 0;
   function watch(on) {
     if (on === watching) return;
     watching = on;
+    intro = false;
+    if (stay && pointer.isConnected) {
+      // from here on it is the normal site, also when this address is reloaded or shared
+      pointer.remove();
+      const u = new URL(location.href);
+      u.searchParams.delete('view');
+      history.replaceState(history.state, '', u);
+    }
     if (on) keepY = scrollY;
     root.classList.toggle('watching', on);
     for (const el of [$('#nav'), $('#main'), rail, $('#footer'), $('.skip')]) if (el) el.inert = on;
-    feed.hidden = !on;
+    feed.hidden = render.hidden = !on;
     label(on);
     fold();
     koi.setAttribute('interactive', on);
@@ -249,14 +277,44 @@ export function startGarden({ T, F, reduced, heroShape }) {
     const touch = matchMedia('(hover: none)').matches;
     hint.textContent = !on ? '' : touch ? T('garden_hint_touch', 'Tap the water to feed the koi.') : T('garden_hint', 'Click the water to feed the koi. Esc brings the page back.');
     if (on) hintTimer = setTimeout(() => { hint.textContent = ''; }, 7000);
-    else scrollTo({ top: keepY, behavior: 'instant' });
+    else if (keepY !== null) scrollTo({ top: keepY, behavior: 'instant' });
     for (const l of layers) l.dirty = true;
-    toggle.focus({ preventScroll: true });
   }
-  function onKey(e) { if (e.key === 'Escape' && watching) { e.preventDefault(); watch(false); } }
-  toggle.addEventListener('click', () => watch(!watching));
+  function onToggle() { watch(!watching); toggle.focus({ preventScroll: true }); }
+  function onKey(e) { if (e.key === 'Escape' && watching) { e.preventDefault(); onToggle(); } }
+  toggle.addEventListener('click', onToggle);
+  // --- the garden in pixels or in letters; the button names the other one
+  function showStyle(ascii) {
+    render.dataset.ascii = ascii;
+    render.textContent = ascii ? T('garden_pixels', 'Pixel art') : T('garden_ascii', 'ASCII');
+    render.title = ascii ? T('garden_pixels_title', 'Draw the garden in pixels') : T('garden_ascii_title', 'Draw the garden in letters');
+    if (pond && pond.ascii !== ascii) { pond.ascii = ascii; for (const l of layers) l.dirty = true; }
+  }
+  render.addEventListener('click', () => {
+    const ascii = render.dataset.ascii !== 'true';
+    koi.configure({ render_style: ascii ? 'ascii' : 'pixel' }).then(() => showStyle(ascii), () => render.remove()); // without WebGL2 there are no letters
+  });
   feed.addEventListener('click', () => koi.feed({ pellet_count: 8, or_any: true }).catch(() => {}));
   addEventListener('keydown', onKey);
+
+  // --- the garden comes first: the page arrives after a few seconds, or as soon as someone reaches for it
+  function arrive() {
+    if (!intro) return;
+    root.classList.add('arriving');
+    setTimeout(() => root.classList.remove('arriving'), 1600);
+    watch(false);
+  }
+  function countDown() {
+    if (document.hidden) document.addEventListener('visibilitychange', countDown, { once: true });
+    else setTimeout(arrive, introSeconds * 1000);
+  }
+  // a key on the corner button is that button's own business
+  const reach = (e) => { if (!e.target?.closest?.('.dock')) arrive(); };
+  function impatient(w) { for (const type of ['wheel', 'touchmove', 'keydown']) w.addEventListener(type, reach, { passive: true }); }
+  if (intro) {
+    if (!stay) impatient(window);
+    setTimeout(() => { if (!koi.state) arrive(); }, 8000); // a garden that does not come must not hold the page back
+  }
 
   // --- the pointer stirs the water under the page, and a click between the tiles feeds the fish
   const touch = (type, x, y) => { if (pond) pond.pond.dispatchEvent(new pond.win.PointerEvent(type, { clientX: x, clientY: y, button: 0 })); };

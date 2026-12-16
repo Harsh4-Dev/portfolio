@@ -89,7 +89,7 @@ Look: `hero_era`, `journey_title`. Printable CV page only: `color_paper`, `color
 `show_grain`, `cv_title`.
 
 Themes: `theme` (garden / terminal — what GitHub Pages opens with), `theme_toggle`,
-`garden_font_display`, `garden_font_body`,
+`garden_intro_seconds` (how long the garden shows by itself first; 0 = off), `garden_font_display`, `garden_font_body`,
 `terminal_user`, `terminal_bg`, `terminal_fg`, `terminal_dim`, `terminal_accent`, `terminal_font`,
 `terminal_scanlines`, `terminal_boot`, `terminal_banner` (ascii / text / none), `terminal_field`,
 `terminal_wireframe`, `terminal_typing`.

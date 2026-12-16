@@ -1,5 +1,12 @@
 # ML Portfolio — liquid glass over a living koi garden
 
+<a href="https://harsh4-dev.github.io/portfolio/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="preview/garden-night.gif">
+    <img src="preview/garden-day.gif" alt="A pixel-art koi garden, the living background of the portfolio" width="100%">
+  </picture>
+</a>
+
 A static portfolio / CV site for GitHub Pages. **All content lives in one Excel file**
 (`content.xlsx`); the page adapts to whatever you put in it.
 
@@ -104,6 +111,7 @@ printable CV page.
 |---|---|
 | `theme` | `garden` or `terminal` — the theme the site opens with (and what GitHub Pages serves) |
 | `theme_toggle` | yes/no — show the switch in the header |
+| `garden_intro_seconds` | how long the garden shows by itself before the page arrives (default 5, 0 = off) |
 | `garden_font_display`, `garden_font_body` | Google Fonts for the garden theme (default Jersey 10, and the visitor's system font) |
 | `terminal_user` | prompt text, e.g. `harsh@portfolio` |
 | `terminal_bg`, `terminal_fg`, `terminal_dim`, `terminal_accent` | terminal colours (black, white, grey, the one yellow) |
@@ -125,12 +133,18 @@ terminal hero shows it as an ASCII portrait; otherwise a rotating ASCII wirefram
 `koi-sanctuary.js`, both copied unchanged from the koi-zen-garden project. To update the garden, copy
 those two files again. Nothing else is needed on the server.
 
-- `garden.js` picks a random seed, season and winding for every page load, with 64–68 % water
+- `garden.js` leaves everything about the garden to chance on every page load, with at least 57 % water
   (`newScene`). The garden starts at the visitor's local time and runs at the pace of a real day
   (`localHour`, `REAL_TIME`), so at night the garden is dark. It also runs the corner button that hides the page; `Esc` brings it back.
 - `glass.js` paints the tiles with WebGL2: the rim bends the garden (Snell's law, slight colour fringe),
   the middle is frosted and has a brightness limit (`GLASS` in `garden.js`) that keeps text readable over any
   season and hour. It needs WebGL2 (tested in Chrome); without it the tiles are frosted with CSS.
+- The garden shows by itself first (`garden_intro_seconds`). Scrolling, swiping or any key brings the page at
+  once; links to a section and the way back from the history page skip it.
+- While the garden is on its own, a button flips it between pixel art and its micro-ASCII look; the glass bends the
+  letters too.
+- `?theme=garden&view=garden` opens the garden alone and leaves it there. A small note points at the button that
+  opens the portfolio. The GitHub profile links to this address.
 - `garden.css` is scoped to `html.theme-garden`, light and dark colours at the top.
 
 ### Show / hide — what gets published
@@ -171,6 +185,13 @@ or `Settings.avatar`. Full URLs work too. The studio warns about missing files.
 
 After that the loop is: edit Excel → save → check the preview → Publish. Editing `content.xlsx`
 alone is enough; the workflow regenerates the JSON.
+
+## The garden on your GitHub profile
+
+GitHub shows a README at the top of your profile when it sits in a public repository named exactly like your
+user name. A profile cannot run the garden itself (no scripts, no iframes), so it shows the loops in
+`preview/`, day or night to match the reader's GitHub theme, and opens the garden alone when clicked.
+`preview/PROFILE_README.md` holds the text to paste there.
 
 ## Customising further
 

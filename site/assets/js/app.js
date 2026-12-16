@@ -370,6 +370,7 @@ function initJourney() {
 }
 
 function showError(err) {
+  document.documentElement.classList.remove('watching');
   $('#main').innerHTML = `<div class="error sketch"><h2 class="hand" style="font-size:2rem;margin:0 0 .5rem">Could not load content.json</h2>
     <p>Run <code>python studio.py</code> (or <code>python tools/build_content.py</code>) so the site has content to show. Opening index.html straight from the file system does not work — it needs a web server.</p><pre>${esc(err.message || err)}</pre></div>`;
 }
@@ -407,7 +408,7 @@ async function main() {
   renderFooter();
 
   const { startGarden } = await import('./garden.js');
-  garden = window.__garden = startGarden({ T, F, reduced, heroShape: heroEra()?.shape || 'perceptron' });
+  garden = window.__garden = startGarden({ T, F, reduced, heroShape: heroEra()?.shape || 'perceptron', introSeconds: parseFloat(S.garden_intro_seconds) || 5 });
   initReveal();
   initCounters();
   initRoles();

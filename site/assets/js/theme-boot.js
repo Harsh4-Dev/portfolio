@@ -13,5 +13,13 @@
       document.documentElement.classList.add('pre-terminal');
     }
     if (pick === 'garden') document.documentElement.classList.add('theme-garden');
+    var intro = true, nav = (performance.getEntriesByType('navigation')[0] || {}).type;
+    // the garden shows by itself first, except on links to a section and on the way back from another page of this site
+    var inside = nav === 'back_forward' || (nav !== 'reload' && document.referrer.indexOf(location.origin + '/') === 0);
+    var only = new URLSearchParams(location.search).get('view') === 'garden'; // the garden alone, until someone asks for the page
+    if (pick === 'garden' && (only || (intro && !location.hash && !inside))) {
+      document.documentElement.classList.add('watching');
+      setTimeout(function () { if (!window.__garden) document.documentElement.classList.remove('watching'); }, 10000);
+    }
   } catch (e) { /* never block the page */ }
 })();
