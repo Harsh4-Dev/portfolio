@@ -36,7 +36,7 @@ function newScene(small) {
     seed,
     coverage: between(0.58, 0.74).toFixed(3), // the built garden can differ by 0.01; 0.74 is the most the garden can do
     winding: any(), bridges: any(), rocks: any(), plants: any(), canopy: any(),
-    house: Math.floor(Math.random() * 5), // none, dojo, tea pavilion, shrine, viewing deck
+    house: [0, 1, 2, 3, 4, 6, 7][Math.floor(Math.random() * 7)], // none, dojo, tea pavilion, shrine, viewing deck, tea house, shoin
     season: Math.floor(Math.random() * 4),
     mist: Math.random() < 0.5 ? 0 : between(0, 0.7).toFixed(2), // half the days are clear
     flow: between(0.3, 2).toFixed(2),
@@ -44,7 +44,7 @@ function newScene(small) {
     minnows: Math.round(between(0, small ? 60 : 120)),
     hour: localHour(),
     speed: REAL_TIME.toFixed(5),
-    canvas: small ? 0 : 1,
+    canvas: 1, // the largest canvas, 640 x 360, on every screen
   }).toString();
 }
 
