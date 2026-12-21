@@ -15,6 +15,7 @@ const root = document.documentElement;
 /** Plain panels on the glass sheet (CSS only), and the small glass tiles that float over it in the window. */
 const PANELS = `.era-note, .portrait, .stat, .tl-item, .card, .tag-group, .list-item, .gallery figure, .table-wrap,
   .contact > div:first-child, .contact-link, .empty, .rail`;
+// the sundial sits on the right end of the menu bar's glass, and has glass of its own only while the page is away
 const FIXED_TILES = '.nav, .dock-btn, .sundial';
 const SEASON_NAMES = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
@@ -125,7 +126,11 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   };
   const note = $('#era-note');
   if (note && F('show_scene')) addDiagram(note).setShape(heroShape);
-  const railDiagram = rail && F('show_scene') ? addDiagram(rail) : null;
+  // each section draws the architecture of its era beside its title
+  if (F('show_scene')) for (const head of $$('.section[data-shape] .section-head')) {
+    const shape = head.closest('.section').dataset.shape;
+    if (shape) addDiagram(head).setShape(shape);
+  }
 
   const dock = document.createElement('div');
   dock.className = 'dock';
@@ -142,7 +147,8 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     toggle.title = on ? T('garden_show_title', 'Bring the page back (Esc)') : T('garden_hide_title', 'Hide the page and look at the garden');
   };
   // past the hero the button folds to its icon, out of the way of the text
-  const fold = () => dock.classList.toggle('folded', scrollY > innerHeight * 0.4 && !watching);
+  // on a phone it is folded from the start, so it covers less of the text
+  const fold = () => dock.classList.toggle('folded', (scrollY > innerHeight * 0.4 || innerWidth < 600) && !watching);
 
   // theme-boot.js has hidden the page already when the garden is to be seen on its own first
   let intro = root.classList.contains('watching'), watching = intro, sheetOn = !watching;
@@ -158,16 +164,37 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   } else pointer.remove();
   addEventListener('scroll', fold, { passive: true });
 
-  // --- the sundial: where the sun (or moon) stands over this garden, and its season
+  // --- the sundial: a pixel sun (or moon) on its arc over the horizon, and the season under it
   const dial = document.createElement('div');
   dial.className = 'sundial';
   dial.setAttribute('role', 'img');
   dial.hidden = true;
-  dial.innerHTML = `<svg viewBox="0 0 40 24" width="40" height="24" aria-hidden="true" shape-rendering="crispEdges">
-      <path class="sd-arc" d="M4 21a16 16 0 0 1 32 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/>
-      <rect class="sd-ground" x="1" y="21" width="38" height="1.4"/><rect class="sd-body" width="5" height="5"/></svg>
-    <span class="sd-text"><b class="sd-time"></b><span class="sd-season"><i></i><span></span></span></span>`;
+  // drawn on a 30 x 13 grid of art pixels, two screen pixels each, like the garden
+  const ARC_R = 10, CX = 15, GY = 12;
+  const arc = [];
+  for (let k = 0; k <= 12; k++) {
+    const a = Math.PI * k / 12;
+    arc.push(`<rect x="${Math.round(CX + Math.cos(a) * ARC_R)}" y="${Math.round(GY - Math.sin(a) * ARC_R)}" width="1" height="1"/>`);
+  }
+  const px = (list) => list.map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1"/>`).join('');
+  const SUN = `<rect x="-1" y="-1" width="3" height="3"/><g class="sd-rays">${px([[0, -3], [0, 3], [-3, 0], [3, 0], [-2, -2], [2, -2], [-2, 2], [2, 2]])}</g>`;
+  const MOON = px([[-1, -2], [0, -2], [-2, -1], [-1, -1], [-2, 0], [-1, 0], [-2, 1], [-1, 1], [-1, 2], [0, 2]]);
+  dial.innerHTML = `<svg viewBox="0 0 30 13" width="60" height="26" aria-hidden="true" shape-rendering="crispEdges" overflow="visible">
+      <g class="sd-arc">${arc.join('')}</g><rect class="sd-ground" x="2" y="${GY}" width="26" height="1"/>
+      <g class="sd-body"><g class="sd-sun">${SUN}</g><g class="sd-moon">${MOON}</g></g></svg>
+    <span class="sd-season"><i></i><span></span></span>`;
   document.body.append(dial);
+  const nav = $('#nav'), navLinks = $('#nav-links');
+  function fitNav() {
+    if (!nav || !navLinks) return;
+    nav.classList.remove('tight');
+    const tight = navLinks.scrollWidth > navLinks.clientWidth + 1;
+    nav.classList.toggle('tight', tight);
+    if (!tight) nav.classList.remove('open');
+  }
+  fitNav();
+  addEventListener('resize', fitNav, { passive: true });
+  document.fonts?.ready.then(fitNav);
   // the era diagram's hero note joins the hero's grid, so the two line up with the page's edges
   const heroInner = $('.hero-inner');
   if (note && heroInner) heroInner.append(note);
@@ -203,7 +230,8 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   };
   function windowTileReady(el) {
     if (!modal.hidden) return false; // the dialog has this layer to itself
-    if (el.closest('.dock') || el === dial) return !el.hidden;
+    if (el === dial) return !el.hidden && watching;
+    if (el.closest('.dock')) return !el.hidden;
     return !watching;
   }
 
@@ -216,7 +244,7 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
       return l;
     };
     const under = make(sheetCanvas, true, true), win = make(windowCanvas, true);
-    under.add(sheet, { sheet: true, ready: () => sheetOn });
+    under.add(sheet, { sheet: true, ready: () => sheetOn, clear: heroClear });
     for (const el of $$(FIXED_TILES)) win.add(el, { ready: () => windowTileReady(el) });
     // queued behind the garden's own step, so the glass is painted in the same frame as the water
     const { win: w } = pond;
@@ -227,6 +255,13 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     raf = w.requestAnimationFrame(loop);
     root.classList.add('glass-on');
     onDialog();
+  }
+  // clear glass over the top of the hero, frosted from the name down: the reading part always sits on frost
+  const heroName = $('.hero h1');
+  function heroClear() {
+    if (!heroName) return null;
+    const r = heroName.getBoundingClientRect();
+    return [r.top - Math.max(120, r.height * 1.2), r.bottom];
   }
   function stopGlass() {
     try { pond?.win.cancelAnimationFrame(raf); } catch { /* that garden is gone */ }
@@ -255,18 +290,15 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     try { e = frame().contentWindow.zen.engine; } catch { e = null; }
     if (!e?.hour) { dial.hidden = true; return; }
     const h = e.hour(), season = e.season() % 4, day = h >= 6 && h < 18;
-    // the sun crosses the arc from 6 to 18; the moon takes the night
+    // the sun crosses the arc from 6 to 18; the moon takes the night. Whole pixels, like the art
     const f = day ? (h - 6) / 12 : ((h + 6) % 24) / 12, a = Math.PI * (1 - f);
-    const body = $('.sd-body', dial);
-    body.setAttribute('x', (20 + Math.cos(a) * 16 - 2.5).toFixed(1));
-    body.setAttribute('y', (21 - Math.sin(a) * 16 - 2.5).toFixed(1));
+    $('.sd-body', dial).style.transform = `translate(${Math.round(CX + Math.cos(a) * ARC_R)}px, ${Math.round(GY - Math.sin(a) * ARC_R)}px)`;
     dial.dataset.sky = day ? 'day' : 'night';
     dial.dataset.season = season;
-    const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-    const time = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, name = T('garden_season_' + season, SEASON_NAMES[season]);
-    $('.sd-time', dial).textContent = time;
+    const name = T('garden_season_' + season, SEASON_NAMES[season]);
+    const part = !day ? T('garden_night', 'night') : h < 10 ? T('garden_morning', 'morning') : h < 14 ? T('garden_midday', 'midday') : T('garden_afternoon', 'afternoon');
     $('.sd-season span', dial).textContent = name;
-    dial.setAttribute('aria-label', T('garden_dial', 'Garden time') + ` ${time}, ${name}`);
+    dial.setAttribute('aria-label', `${T('garden_dial', 'The garden')}: ${part}, ${name}`);
     if (dial.hidden) { dial.hidden = false; for (const l of layers) l.dirty = true; }
   }
   setInterval(() => { if (!document.hidden) tellTime(); }, 5000);
@@ -326,23 +358,26 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     if (on) hintTimer = setTimeout(() => { hint.textContent = ''; }, 7000);
     for (const l of layers) l.dirty = true;
   }
-  /** A mist rises over the garden, `then` runs while it is thickest, and it clears again. About a second. */
+  /** A bank of the garden's mist rolls in with its wind, `then` runs once it covers the window, and it rolls on. */
   let mistRaf = 0;
   function mistThen(then) {
     const under = layers[0];
     cancelAnimationFrame(mistRaf);
-    if (!under || reduced) { if (under) under.mist = 0; then(); if (under) under.snap(sheet); return; }
-    const t0 = performance.now(), UP = 420, DOWN = 780, ease = (x) => x * x * (3 - 2 * x);
+    const clear = () => { if (under) { under.mist = under.mistOut = 0; under.dirty = true; } };
+    if (!under || reduced) { clear(); then(); if (under) under.snap(sheet); return; }
+    const t0 = performance.now(), IN = 620, OUT = 1000, ease = (x) => x * x * (3 - 2 * x);
+    under.mistOut = 0;
     let done = false;
     const step = (now) => {
       const e = now - t0;
-      if (e < UP) under.mist = Math.max(under.mist, ease(e / UP));
+      if (e < IN) under.mist = Math.max(under.mist, ease(e / IN));
       else {
+        under.mist = 1;
         if (!done) { done = true; then(); under.snap(sheet); }
-        under.mist = 1 - ease(Math.min(1, (e - UP) / DOWN));
+        under.mistOut = ease(Math.min(1, (e - IN) / OUT));
       }
       under.dirty = true;
-      if (e < UP + DOWN) mistRaf = requestAnimationFrame(step); else under.mist = 0;
+      if (e < IN + OUT) mistRaf = requestAnimationFrame(step); else clear();
     };
     mistRaf = requestAnimationFrame(step);
   }
@@ -396,5 +431,5 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   });
 
   // setShape is for app.js; the garden itself is for anyone curious in the console
-  return { setShape: (name) => railDiagram?.setShape(name), koi, watch };
+  return { setShape: () => {}, koi, watch };
 }

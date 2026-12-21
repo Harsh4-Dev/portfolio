@@ -50,7 +50,9 @@ uniform int uGlyphs[14];
 uniform float uRadius, uBezel, uThick, uAlpha, uDpr, uFrost, uTint, uLimit, uDark, uWob, uTime, uHover;
 uniform vec2 uPointer, uLight;
 uniform vec3 uColor, uMistColor;
-uniform float uMist;        // 0 clear .. 1 thick, only while the page and the garden change places
+uniform float uMist;        // how far a bank of the garden's mist has rolled in, 0 .. 1, while the page and the garden change places
+uniform float uMistOut;     // how far its tail has rolled on, 0 .. 1
+uniform vec2 uClear;        // window y where the sheet starts to frost, and where it is fully frosted
 
 const vec3 LUM = vec3(.2126, .7152, .0722);
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -90,7 +92,8 @@ vec3 sharp(vec2 q) {
 }
 vec3 soft(vec2 q) { return texture(uSoft, toArt(q) / uArt).rgb; }
 
-// cheap value noise for the mist: two octaves, drifting
+// the garden's own mist (pixel_renderer.rs, air): whole art pixels, wisps three times wider than tall,
+// laid over the picture in steps; here a bank of it rolls across with the garden's wind, left to right
 float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 q) {
   vec2 i = floor(q), f = fract(q), w = f * f * (3. - 2. * f);
@@ -98,10 +101,21 @@ float vnoise(vec2 q) {
 }
 float mistNoise;
 float mistAt(vec2 q) {
-  vec2 s = (uOrigin + q) / 210. + vec2(uTime * .06, uTime * .02);
-  float n = vnoise(s) * .55 + vnoise(s * 2.1 + vec2(7.1, uTime * .05)) * .3 + vnoise(s * 4.7 + 3.3) * .15;
+  vec2 a = floor(toArt(q));
+  float n = vnoise(vec2((a.x - uTime * 14.) / 46., a.y / 15.)) * .6 + vnoise(vec2((a.x - uTime * 9.) / 23. + 5.2, a.y / 8. + 1.7)) * .4;
   mistNoise = n;
-  return clamp(uMist * 1.9 - .86 + (n - .5) * 1.7, 0., .9);
+  float band = max(uArt.x * .16, 40.), span = uArt.x + band * 2., edge = (n - .5) * band * 1.4;
+  float front = clamp((uMist * span - band - a.x + edge) / band + .5, 0., 1.);
+  float tail = clamp((uMistOut * span - band - a.x + edge) / band + .5, 0., 1.);
+  float d = front * (1. - tail);
+  float al = clamp(d * 1.5 - .5 + (n - .5) * .9 * (1. - d), 0., 1.);
+  return min(floor(al * 8. + .5) / 8., .94);
+}
+// the haze takes the garden's light: pale by day, a dim blue-grey at night
+vec3 hazeAt(vec2 q) {
+  vec3 g = soft(q);
+  float l = dot(g, LUM);
+  return mix(vec3(.88, .94, .93) * mix(.2, 1.02, smoothstep(.03, .5, l)), g, .22) * (.94 + .1 * mistNoise);
 }
 
 void main() {
@@ -109,7 +123,7 @@ void main() {
   float cover = clamp(d * uDpr + .5, 0., 1.);
   if (cover <= 0.) discard;
   float fog = uMist > 0. ? mistAt(p) : 0.;
-  vec3 mc = uMistColor * (.9 + .2 * mistNoise);
+  vec3 mc = fog > 0. ? hazeAt(p) : vec3(0);
   if (uAlpha <= 0.) { o = vec4(mc * fog * cover, fog * cover); return; }
   vec2 n = outward(p);
   float t = clamp(d / uBezel, 0., 1.), u = 1. - t;
@@ -132,11 +146,14 @@ void main() {
   float fringe = .05 + .06 * u;
   vec3 frosted = soft(p + off);
   float inner = smoothstep(.42, 1., t);
+  // over the top of the hero the sheet is clear glass, so the pond shows; it frosts where the reading starts
+  float veil = smoothstep(uClear.x, uClear.y, uOrigin.y + p.y);
+  inner *= veil;
   float k = inner * uFrost * (1. - .45 * near);
   // where the glass is fully frosted the sharp picture would not show: skip its three reads
   vec3 clear = k > .999 ? frosted : vec3(sharp(p + off * (1. - fringe)).r, sharp(p + off).g, sharp(p + off * (1. + fringe)).b);
   vec3 c = mix(clear, frosted, k);
-  c = max(mix(vec3(dot(c, LUM)), c, uDark > .5 ? 1.3 : 1.75), 0.);
+  c = max(mix(vec3(dot(c, LUM)), c, 1. + (uDark > .5 ? .3 : .75) * veil), 0.);
   c = mix(c, uColor, uTint * inner);
 
   // the brightness limit that keeps text readable; it only applies inside the rim, where text is
@@ -145,7 +162,7 @@ void main() {
   vec3 held = uDark > .5
     ? l * (uLimit * (1. - exp(-y / uLimit)) / y)
     : mix(l, vec3(1), max(0., (uLimit + (1. - uLimit) * .85 * y - y) / max(1. - y, 1e-3)));
-  l = mix(l, held, uDark > .5 ? smoothstep(.3, .95, t) : .22 + .78 * smoothstep(.1, .95, t));
+  l = mix(l, held, (uDark > .5 ? smoothstep(.3, .95, t) : .22 + .78 * smoothstep(.1, .95, t)) * veil);
   c = unlin(l);
 
   // lit edge: bright towards the light, a fainter one where it leaves the glass
@@ -219,7 +236,8 @@ export class GlassLayer {
     this.margin = fixed ? 0 : 160; // spare glass above and below the window, for fast scrolling
     this.dirty = true;
     this.scrim = 0;
-    this.mist = 0; // set from outside while the page and the garden change places
+    this.mist = 0; // set from outside while the page and the garden change places: how far the bank has rolled in
+    this.mistOut = 0; // and how far its tail has rolled on
     this.lastY = scrollY;
     this.speed = 0;
     const gl = (this.gl = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'low-power' }));
@@ -302,10 +320,11 @@ export class GlassLayer {
     this.dirty = true;
   }
 
-  /** sheet: a tile as big as the window, whose lens follows the pointer anywhere and which carries the mist */
-  add(el, { ready = () => true, sheet = false } = {}) {
+  /** sheet: a tile as big as the window, whose lens follows the pointer anywhere and which carries the mist.
+   *  clear: for a sheet, () => [y0, y1] in window px: clear glass above y0, frosted below y1 */
+  add(el, { ready = () => true, sheet = false, clear = null } = {}) {
     if (this.tiles.has(el)) return;
-    this.tiles.set(el, { ready, sheet, ...this.shape(el, sheet), seen: this.fixed, alpha: 0, x: this.reduced ? 1 : 1.9, v: 0, hover: 0, over: false, px: 0, py: 0 });
+    this.tiles.set(el, { ready, sheet, clear, ...this.shape(el, sheet), seen: this.fixed, alpha: 0, x: this.reduced ? 1 : 1.9, v: 0, hover: 0, over: false, px: 0, py: 0 });
     if (!this.fixed) this.seen.observe(el);
     this.sizes.observe(el);
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.tiles.get(el).over = true; });
@@ -413,6 +432,9 @@ export class GlassLayer {
     for (const [el, t] of this.tiles) {
       if (!t.seen || (t.alpha <= 0 && !(t.sheet && this.mist > 0))) continue;
       gl.uniform1f(u.uMist, t.sheet ? this.mist : 0);
+      gl.uniform1f(u.uMistOut, t.sheet ? this.mistOut : 0);
+      const [c0, c1] = t.clear?.() ?? [-1e6, -1e6 + 1];
+      gl.uniform2f(u.uClear, c0, Math.max(c1, c0 + 1));
       const r = el.getBoundingClientRect();
       if (r.bottom < -this.margin || r.top > innerHeight + this.margin || !r.width) continue;
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2, half = Math.min(r.width, r.height) / 2;

@@ -219,7 +219,7 @@ function renderSection(sec) {
   const era = eraOf(sec.era);
   const render = RENDERERS[sec.layout] || RENDERERS.cards;
   const body = items.length || sec.layout === 'text' ? render(sec, items) : `<p class="empty">${esc(T('paper_empty_section', "Nothing here yet — add rows to the '{id}' sheet.", { id: sec.id }))}</p>`;
-  return el(`<section class="section layout-${esc(sec.layout)}" id="${esc(slug(sec.id))}" data-era="${esc(sec.era || '')}">
+  return el(`<section class="section layout-${esc(sec.layout)}" id="${esc(slug(sec.id))}" data-era="${esc(sec.era || '')}" data-shape="${esc(era?.shape || '')}">
     <div class="wrap">
       <header class="section-head reveal draw">
         ${era ? `<div class="era-chip" title="${esc(era.insight)}"><span class="year">${esc(era.year)}</span><span>${esc(era.title)}</span></div>` : ''}
@@ -237,10 +237,9 @@ function renderSection(sec) {
 function renderRail() {
   const rail = $('#rail');
   if (!F('show_journey_rail')) { rail.remove(); document.body.classList.remove('with-rail'); return; }
-  const order = [];
   const hero = heroEra();
-  if (hero) order.push(hero.id);
-  SECTIONS.forEach((s) => { const e = eraOf(s.era); if (e && !order.includes(e.id)) order.push(e.id); });
+  const used = new Set([hero?.id, ...SECTIONS.map((s) => eraOf(s.era)?.id)].filter(Boolean));
+  const order = JOURNEY.map((j) => j.id).filter((id) => used.has(id)); // in the order they happened
   if (!order.length) { rail.remove(); document.body.classList.remove('with-rail'); return; }
   rail.hidden = false;
   rail.innerHTML = `<p class="rail-title">${esc(S.journey_title || 'A short history of learning machines')}</p><ol>${order.map((id) => {
