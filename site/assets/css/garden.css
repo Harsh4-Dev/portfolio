@@ -1,8 +1,9 @@
 /* ==========================================================================
-   garden.css — the koi garden theme: liquid-glass tiles over a living pixel garden.
-   Loaded after style.css and scoped to html.theme-garden, so the other themes are untouched.
-   Light and dark follow the visitor's system. While glass.js runs (html.glass-on) it paints the
-   tiles; before that, and where WebGL2 is missing, they are frosted with CSS.
+   garden.css — the koi garden theme: one sheet of liquid glass over a living pixel garden, the page
+   on top of it like any site. Loaded after style.css and scoped to html.theme-garden, so the other
+   themes are untouched. Light and dark follow the visitor's system. While glass.js runs (html.glass-on)
+   it paints the sheet and the small floating tiles; before that, and where WebGL2 is missing, they are
+   frosted with CSS.
    ========================================================================== */
 
 html.theme-garden {
@@ -19,6 +20,9 @@ html.theme-garden {
   --fill: rgba(255, 255, 255, 0.4);
   --line: rgba(18, 32, 42, 0.2);
   --tile: rgba(234, 244, 240, 0.86);
+  --card: rgba(255, 255, 255, 0.34);
+  --dial: 150px;
+  --edge: clamp(14px, 2vw, 28px);
   --water: #4d8f90;
   --cast: 0 22px 44px -20px rgba(6, 22, 30, 0.6), 0 3px 10px -2px rgba(6, 22, 30, 0.28);
   --font-display: "Jersey 10", ui-rounded, system-ui, sans-serif;
@@ -47,6 +51,7 @@ html.theme-garden {
     --fill: rgba(2, 10, 16, 0.3);
     --line: rgba(240, 246, 240, 0.2);
     --tile: rgba(9, 24, 34, 0.88);
+    --card: rgba(255, 255, 255, 0.055);
     --water: #0b2233;
     --cast: 0 24px 48px -18px rgba(0, 0, 0, 0.75), 0 3px 10px -2px rgba(0, 0, 0, 0.45);
   }
@@ -67,11 +72,25 @@ html.theme-garden {
   background: none; opacity: 0; transition: opacity 1.4s ease;
 }
 .theme-garden koi-sanctuary.ready { opacity: 1; }
-.glass-page { position: absolute; inset: 0; z-index: 0; overflow: hidden; overflow: clip; pointer-events: none; }
-.glass-page canvas { position: absolute; top: 0; left: 0; }
+/* the sheet: a window-sized pane the page sits on; glass.js paints it on .glass-under */
+.glass-sheet { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity 0.6s ease; }
+.theme-garden:not(.glass-on) .glass-sheet { background: var(--tile); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .theme-garden:not(.glass-on) .glass-sheet { background: color-mix(in srgb, var(--tile) 70%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+}
+.theme-garden.watching:not(.glass-on) .glass-sheet { opacity: 0; }
+.glass-under { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
 .glass-fixed { position: fixed; top: 0; left: 0; z-index: 29; pointer-events: none; }
-:is(.glass-page, .glass-fixed) { opacity: 0; transition: opacity 0.9s ease 0.2s; }
-.glass-on :is(.glass-page, .glass-fixed) { opacity: 1; }
+:is(.glass-under, .glass-fixed) { opacity: 0; transition: opacity 0.9s ease 0.2s; }
+.glass-on :is(.glass-under, .glass-fixed) { opacity: 1; }
+.theme-garden :is(#main, .footer) { position: relative; z-index: 1; }
+
+/* panels: plain cards on the sheet */
+.theme-garden .panel {
+  border: 0; border-radius: var(--r); padding: var(--pad); color: var(--ink); background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: opacity 0.75s ease, transform 0.6s var(--ease-out), box-shadow 0.2s;
+}
 
 .theme-garden .tile {
   border: 0; border-radius: var(--r); padding: var(--pad); color: var(--ink); background: var(--tile);
@@ -122,8 +141,9 @@ html.theme-garden {
 .theme-garden .tl-dot .ring { display: none; }
 
 /* ---- nav --------------------------------------------------------------------- */
+/* the bar runs from the left edge of the window to the sundial in the right corner */
 .theme-garden .nav {
-  top: 14px; left: 0; right: 0; margin-inline: auto; width: min(1240px, 100% - 1.5rem);
+  top: var(--edge); left: var(--edge); right: calc(var(--edge) + var(--dial) + 10px); width: auto; margin: 0;
   padding: 9px 12px 9px 14px; border-radius: 22px; gap: 0.5rem; flex-wrap: wrap;
 }
 .theme-garden.glass-on .nav.scrolled { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -138,7 +158,7 @@ html.theme-garden {
 .theme-garden .nav-links a.active { background: var(--fill); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line); }
 .theme-garden .nav-cta { margin-left: 0.3rem; padding: 0.4rem 0.7rem; font-size: 0.825rem; border-radius: 10px; white-space: nowrap; }
 .theme-garden .nav-cta .doodle { display: none; }
-@media (max-width: 1260px) {
+@media (max-width: 1440px) {
   .theme-garden .burger { display: inline-flex; padding: 7px; border-radius: 10px; }
   .theme-garden .burger .doodle { width: 30px; height: 30px; }
   .theme-garden .nav-links { display: none; position: static; width: 100%; margin: 0; padding: 0.4rem 0 0.4rem; flex-flow: row wrap; justify-content: flex-start; gap: 0.4rem; background: none; box-shadow: none; }
@@ -148,11 +168,11 @@ html.theme-garden {
 }
 
 /* ---- hero -------------------------------------------------------------------- */
-.theme-garden .hero { padding: 7rem 0 5.5rem; align-items: end; }
-.theme-garden .hero-inner { padding-left: 0; }
-.theme-garden .hero-copy { width: min(590px, 100%); max-width: none; padding: calc(var(--pad) + 4px); }
+.theme-garden .hero { padding: 7.5rem 0 5.5rem; align-items: center; }
+.theme-garden .hero-inner { padding-left: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); gap: clamp(2rem, 5vw, 5rem); align-items: end; }
+.theme-garden .hero-copy { width: auto; max-width: 680px; padding: 0; }
 .theme-garden .hero-copy > * { animation-name: surface; }
-.theme-garden .hero h1 { font-size: clamp(2.9rem, 12.4vw, 5.2rem); line-height: 0.9; }
+.theme-garden .hero h1 { font-size: clamp(2.9rem, 7.4vw, 5.6rem); line-height: 0.9; overflow-wrap: anywhere; }
 .theme-garden .hero-hello { font-size: 1.6rem; line-height: 1.2; color: var(--accent); }
 .theme-garden .hero-roles { font-size: 1.2rem; }
 .theme-garden .hero-roles .word { font-size: 1.35em; }
@@ -165,22 +185,23 @@ html.theme-garden {
 .theme-garden .socials a:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1.5px var(--accent); }
 @keyframes surface { from { opacity: 0; transform: translateY(14px); } }
 
-.theme-garden .era-note { right: max(1.25rem, (100% - var(--content-max)) / 2); bottom: 5.5rem; width: 310px; animation: none; }
+.theme-garden .era-note { position: relative; inset: auto; width: auto; margin: 0; transform: none; animation: none; font-size: 0.9rem; }
 .theme-garden .era-note::before { content: none; }
 .theme-garden .era-note .year { font-size: 2.2rem; }
 .theme-garden .era-note strong { font-size: 1.45rem; line-height: 1.1; }
 .theme-garden .era-note .note { font-family: inherit; font-size: 0.86rem; border-top: 1px solid var(--line); }
 .theme-garden .pixel-diagram { display: block; width: 100%; aspect-ratio: 104 / 64; margin-bottom: 0.8rem; image-rendering: pixelated; color: var(--ink); border-radius: 12px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
-@media (max-width: 1100px) {
+@media (max-width: 900px) {
   .theme-garden .hero { padding-bottom: 3rem; }
-  .theme-garden .era-note { position: relative; right: auto; bottom: auto; transform: none; width: min(380px, 100% - 2 * clamp(1rem, 4vw, 2.5rem)); margin: 2rem clamp(1rem, 4vw, 2.5rem) 0 auto; }
+  .theme-garden .hero-inner { grid-template-columns: minmax(0, 1fr); }
+  .theme-garden .era-note { max-width: 420px; }
 }
 .theme-garden .scroll-cue { flex-direction: row; gap: 0.5rem; padding: 9px 18px 9px 14px; border-radius: 19px; bottom: 1.2rem; font-size: 1.25rem; line-height: 1; color: var(--ink); }
 .theme-garden .scroll-cue .doodle { width: 14px; height: 22px; }
 
 /* ---- sections: room between the tiles, so the garden stays in sight ------------- */
 .theme-garden .section { padding: clamp(3rem, 9vh, 6rem) 0; }
-.theme-garden .section-head { width: fit-content; max-width: min(640px, 100%); margin-bottom: 1.4rem; }
+.theme-garden .section-head { width: auto; max-width: min(720px, 100%); margin-bottom: 1.6rem; }
 .theme-garden .section-title { font-size: clamp(2.5rem, 4.6vw, 3.5rem); line-height: 0.95; margin-bottom: 0; }
 .theme-garden .intro { margin-top: 0.7rem; font-size: 1.02rem; }
 .theme-garden .eyebrow { font-size: 1.4rem; line-height: 1.2; margin-bottom: 0.15rem; }
@@ -255,7 +276,7 @@ html.theme-garden {
   .theme-garden .with-rail :is(#content, .footer) .wrap { width: min(var(--content-max) - 254px, 100% - 310px); margin-left: max((100% - var(--content-max)) / 2 + 254px, 280px); }
   .theme-garden .with-rail #content .wrap { padding-left: 0; }
   .theme-garden .with-rail .footer .wrap { padding-left: var(--pad); }
-  .theme-garden .rail { width: 230px; left: max(1.25rem, (100% - var(--content-max)) / 2); top: calc(50% + 34px); padding: 20px; max-height: calc(100vh - 110px); overflow: hidden auto; scrollbar-width: none; z-index: 30; }
+  .theme-garden .rail { width: 230px; left: max(var(--edge), (100% - var(--content-max)) / 2); top: calc(50% + 34px); padding: 20px; max-height: calc(100vh - 130px); overflow: hidden auto; scrollbar-width: none; z-index: 30; }
 }
 .theme-garden .rail-title { font-size: 1.4rem; line-height: 1.05; color: var(--ink); margin-bottom: 0.7rem; }
 .theme-garden .rail ol::before { border-left: 1px solid var(--line); left: 7px; }
@@ -268,6 +289,7 @@ html.theme-garden {
 @media (max-height: 820px) { .theme-garden .rail li:not(.active) .ttl { display: none; } }
 
 .theme-garden .footer { background: none; border: 0; margin: 0; padding: 2rem 0 6.5rem; }
+.theme-garden .footer .wrap { border-top: 1px solid var(--line); padding-top: 1.6rem; }
 .theme-garden .footer small { color: var(--ink-faint); }
 .theme-garden .footer-note { font-size: 1.4rem; line-height: 1.2; }
 
@@ -279,6 +301,27 @@ html.theme-garden {
 .theme-garden .modal-close .doodle { width: 20px; height: 20px; }
 .theme-garden .modal-card .card-top { padding-right: 3rem; flex-wrap: nowrap; }
 .theme-garden .modal-imgs img { border: 0; border-radius: 14px; }
+
+/* ---- the sundial: the garden's hour and season, in the top right corner ------------- */
+.sundial {
+  position: fixed; z-index: 31; top: var(--edge); right: var(--edge); width: var(--dial); height: 54px;
+  display: flex; align-items: center; gap: 10px; padding: 0 14px 0 12px; border-radius: 22px; color: var(--ink); pointer-events: none;
+}
+.sundial[hidden] { display: none; }
+.sundial svg { flex: none; overflow: visible; }
+.sundial .sd-arc { opacity: 0.45; }
+.sundial .sd-ground { fill: currentColor; opacity: 0.5; }
+.sundial .sd-body { fill: #f2ba45; transition: x 1s, y 1s; }
+.sundial[data-sky="night"] .sd-body { fill: #dfe6f0; }
+.sd-text { display: flex; flex-direction: column; line-height: 1; min-width: 0; }
+.sd-time { font: 400 1.45rem/0.95 var(--font-display); letter-spacing: 0.02em; }
+.sd-season { display: flex; align-items: center; gap: 5px; font: 600 0.72rem/1.2 var(--font-body); color: var(--ink-soft); white-space: nowrap; }
+.sd-season i { width: 7px; height: 7px; background: #f4a7b9; }
+.sundial[data-season="1"] .sd-season i { background: #6fbf5f; }
+.sundial[data-season="2"] .sd-season i { background: #e0823d; }
+.sundial[data-season="3"] .sd-season i { background: #cfe3f0; }
+.theme-garden:not(.glass-on) .sundial { background: var(--tile); }
+@media (max-width: 520px) { html.theme-garden { --dial: 112px; } .sundial { gap: 6px; padding: 0 10px; } .sundial svg { width: 30px; height: 18px; } .sd-time { font-size: 1.2rem; } }
 
 /* ---- only the garden -------------------------------------------------------------- */
 .dock {
@@ -317,7 +360,7 @@ html.theme-garden {
 .theme-garden.watching koi-sanctuary { pointer-events: auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  .theme-garden :is(koi-sanctuary, .tile, .glass-page, .glass-fixed, .btn, .dock-icon, #main, .nav, .footer, .rail) { transition-duration: 0.01s; transition-delay: 0s; }
+  .theme-garden :is(koi-sanctuary, .tile, .panel, .glass-sheet, .glass-under, .glass-fixed, .btn, .dock-icon, #main, .nav, .footer, .rail, .sd-body) { transition-duration: 0.01s; transition-delay: 0s; }
   .theme-garden :is(.reveal, .reveal:not(.in)) { transform: none; }
   .theme-garden :is(.hero-copy > *, .modal-card, .pill i, .caret, .scroll-cue, .dock-pointer, .dock-pointer svg) { animation: none; }
 }

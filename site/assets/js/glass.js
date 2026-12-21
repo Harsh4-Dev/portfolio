@@ -49,7 +49,8 @@ uniform ivec3 uAscii;     // on, device px per art pixel, device px per dot of a
 uniform int uGlyphs[14];
 uniform float uRadius, uBezel, uThick, uAlpha, uDpr, uFrost, uTint, uLimit, uDark, uWob, uTime, uHover;
 uniform vec2 uPointer, uLight;
-uniform vec3 uColor;
+uniform vec3 uColor, uMistColor;
+uniform float uMist;        // 0 clear .. 1 thick, only while the page and the garden change places
 
 const vec3 LUM = vec3(.2126, .7152, .0722);
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -89,10 +90,27 @@ vec3 sharp(vec2 q) {
 }
 vec3 soft(vec2 q) { return texture(uSoft, toArt(q) / uArt).rgb; }
 
+// cheap value noise for the mist: two octaves, drifting
+float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 q) {
+  vec2 i = floor(q), f = fract(q), w = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), w.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), w.x), w.y);
+}
+float mistNoise;
+float mistAt(vec2 q) {
+  vec2 s = (uOrigin + q) / 210. + vec2(uTime * .06, uTime * .02);
+  float n = vnoise(s) * .55 + vnoise(s * 2.1 + vec2(7.1, uTime * .05)) * .3 + vnoise(s * 4.7 + 3.3) * .15;
+  mistNoise = n;
+  return clamp(uMist * 1.9 - .86 + (n - .5) * 1.7, 0., .9);
+}
+
 void main() {
   float d = -box(p);
   float cover = clamp(d * uDpr + .5, 0., 1.);
   if (cover <= 0.) discard;
+  float fog = uMist > 0. ? mistAt(p) : 0.;
+  vec3 mc = uMistColor * (.9 + .2 * mistNoise);
+  if (uAlpha <= 0.) { o = vec4(mc * fog * cover, fog * cover); return; }
   vec2 n = outward(p);
   float t = clamp(d / uBezel, 0., 1.), u = 1. - t;
 
@@ -112,11 +130,12 @@ void main() {
   off += vec2(sin(p.y * .045 + uTime * 7.), cos(p.x * .038 + uTime * 6.)) * uWob * 7.;
 
   float fringe = .05 + .06 * u;
-  vec3 clear = vec3(sharp(p + off * (1. - fringe)).r, sharp(p + off).g, sharp(p + off * (1. + fringe)).b);
   vec3 frosted = soft(p + off);
-
   float inner = smoothstep(.42, 1., t);
-  vec3 c = mix(clear, frosted, inner * uFrost * (1. - .45 * near));
+  float k = inner * uFrost * (1. - .45 * near);
+  // where the glass is fully frosted the sharp picture would not show: skip its three reads
+  vec3 clear = k > .999 ? frosted : vec3(sharp(p + off * (1. - fringe)).r, sharp(p + off).g, sharp(p + off * (1. + fringe)).b);
+  vec3 c = mix(clear, frosted, k);
   c = max(mix(vec3(dot(c, LUM)), c, uDark > .5 ? 1.3 : 1.75), 0.);
   c = mix(c, uColor, uTint * inner);
 
@@ -138,7 +157,9 @@ void main() {
   c *= 1. - glow * .14 * max(-facing, 0.);
 
   float al = cover * uAlpha;
-  o = vec4(clamp(c, 0., 1.) * al, al);
+  vec3 pm = clamp(c, 0., 1.) * al;
+  float fa = fog * cover;
+  o = vec4(pm * (1. - fa) + mc * fa, al + fa * (1. - al));
 }`;
 
 const FULL = `#version 300 es
@@ -191,12 +212,14 @@ export class PondSource {
 
 export class GlassLayer {
   /** @param {{canvas:HTMLCanvasElement, source:PondSource, fixed:boolean, theme:object, reduced:boolean}} o */
-  constructor({ canvas, source, fixed, theme, reduced }) {
-    Object.assign(this, { canvas, source, fixed, theme, reduced });
+  /** fine: a lighter frost (half-size blur), for the window-sized sheet the whole page sits on */
+  constructor({ canvas, source, fixed, theme, reduced, fine = false }) {
+    Object.assign(this, { canvas, source, fixed, theme, reduced, fine });
     this.tiles = new Map();
     this.margin = fixed ? 0 : 160; // spare glass above and below the window, for fast scrolling
     this.dirty = true;
     this.scrim = 0;
+    this.mist = 0; // set from outside while the page and the garden change places
     this.lastY = scrollY;
     this.speed = 0;
     const gl = (this.gl = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'low-power' }));
@@ -247,7 +270,8 @@ export class GlassLayer {
     gl.bindTexture(gl.TEXTURE_2D, this.art);
     if (w !== this.w || h !== this.h) {
       [this.w, this.h] = [w, h];
-      [this.sw, this.sh] = [Math.ceil(w / 4), Math.ceil(h / 4)];
+      const div = this.fine ? 2 : 4;
+      [this.sw, this.sh] = [Math.ceil(w / div), Math.ceil(h / div)];
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       for (const { t, f } of this.soft) {
         gl.bindTexture(gl.TEXTURE_2D, t);
@@ -268,23 +292,30 @@ export class GlassLayer {
       gl.uniform2f(this.blur.u.uStep, x / this.sw, y / this.sh);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    pass(this.art, this.soft[0], .7, 0);
-    pass(this.soft[0].t, this.soft[1], 0, .7);
-    pass(this.soft[1].t, this.soft[0], 1.2, 0);
-    pass(this.soft[0].t, this.soft[1], 0, 1.2);
+    const [a, b] = this.fine ? [.55, .9] : [.7, 1.2];
+    pass(this.art, this.soft[0], a, 0);
+    pass(this.soft[0].t, this.soft[1], 0, a);
+    pass(this.soft[1].t, this.soft[0], b, 0);
+    pass(this.soft[0].t, this.soft[1], 0, b);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.enable(gl.BLEND);
     this.dirty = true;
   }
 
-  add(el, { ready = () => true } = {}) {
+  /** sheet: a tile as big as the window, whose lens follows the pointer anywhere and which carries the mist */
+  add(el, { ready = () => true, sheet = false } = {}) {
     if (this.tiles.has(el)) return;
-    this.tiles.set(el, { ready, ...this.shape(el), seen: this.fixed, alpha: 0, x: this.reduced ? 1 : 1.9, v: 0, hover: 0, over: false, px: 0, py: 0 });
+    this.tiles.set(el, { ready, sheet, ...this.shape(el, sheet), seen: this.fixed, alpha: 0, x: this.reduced ? 1 : 1.9, v: 0, hover: 0, over: false, px: 0, py: 0 });
     if (!this.fixed) this.seen.observe(el);
     this.sizes.observe(el);
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.tiles.get(el).over = true; });
     el.addEventListener('pointerleave', () => { const t = this.tiles.get(el); if (t) t.over = false; });
     el.addEventListener('pointerdown', () => { const t = this.tiles.get(el); if (t && !this.reduced) t.v += 5; });
+  }
+  /** Jump straight to shown or hidden, under cover of the mist. */
+  snap(el) {
+    const t = this.tiles.get(el);
+    if (t) { t.alpha = t.ready(el) ? 1 : 0; this.dirty = true; }
   }
   remove(el) {
     this.tiles.delete(el);
@@ -293,7 +324,8 @@ export class GlassLayer {
     this.dirty = true;
   }
   /** Corner radius, and how wide the bent rim may get: never wider than the padding, so text stays off it. */
-  shape(el) {
+  shape(el, sheet = this.tiles.get(el)?.sheet) {
+    if (sheet) return { radius: 0, rim: innerWidth < 700 ? 12 : 22 }; // the page text keeps clear of the rim
     const cs = getComputedStyle(el), px = (v) => parseFloat(v) || 0;
     const radius = px(cs.borderTopLeftRadius);
     return { radius, rim: Math.min(radius * 1.15, Math.max(14, Math.min(px(cs.paddingTop), px(cs.paddingLeft)) * 1.05)) };
@@ -325,9 +357,11 @@ export class GlassLayer {
     if (this.speed < .004) this.speed = 0;
     this.lastY = y;
 
-    let moving = this.speed > 0;
+    let moving = this.speed > 0 || this.mist > 0 || this.misted;
+    this.misted = this.mist > 0;
     for (const [el, t] of this.tiles) {
       if (!t.seen) continue;
+      if (t.sheet) t.over = !!mouse && !this.reduced;
       // a soft spring: tiles condense with too much bend and settle, hover leans into them
       const want = t.ready(el) ? 1 : 0;
       t.alpha += (want - t.alpha) * (this.reduced ? 1 : Math.min(1, dt * 7));
@@ -365,6 +399,7 @@ export class GlassLayer {
     gl.uniform3i(u.uAscii, this.source.ascii ? 1 : 0, Math.max(1, Math.round(this.source.pond.width / this.w)), Math.max(1, Math.round(this.source.win.devicePixelRatio || 1)));
     gl.uniform1iv(u['uGlyphs[0]'], GLYPHS);
     gl.uniform3fv(u.uColor, th.color);
+    gl.uniform3fv(u.uMistColor, th.mist ?? [0.9, 0.93, 0.94]);
     gl.uniform1f(u.uTint, th.tint);
     gl.uniform1f(u.uLimit, th.limit);
     gl.uniform1f(u.uDark, th.dark ? 1 : 0);
@@ -376,7 +411,8 @@ export class GlassLayer {
     gl.uniform2f(u.uLight, Math.sin(-.75 + turn), -Math.cos(-.75 + turn));
 
     for (const [el, t] of this.tiles) {
-      if (!t.seen || t.alpha <= 0) continue;
+      if (!t.seen || (t.alpha <= 0 && !(t.sheet && this.mist > 0))) continue;
+      gl.uniform1f(u.uMist, t.sheet ? this.mist : 0);
       const r = el.getBoundingClientRect();
       if (r.bottom < -this.margin || r.top > innerHeight + this.margin || !r.width) continue;
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2, half = Math.min(r.width, r.height) / 2;

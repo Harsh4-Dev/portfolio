@@ -1,7 +1,9 @@
 /*
  * garden.js — the koi garden theme. app.js renders the page;
- * this file puts a living pixel-art garden behind it (site/koi/), turns the content into liquid-glass
- * tiles (glass.js), and adds the corner button that clears everything away so only the garden is left.
+ * this file puts a living pixel-art garden behind it (site/koi/), lays one sheet of liquid glass over
+ * the whole window for the page to sit on (glass.js), adds a small sundial for the garden's hour and
+ * season, and the corner button that lifts the glass away so only the garden is left. The page and the
+ * garden change places under a passing mist.
  */
 import { GlassLayer, PondSource } from './glass.js';
 import { LAYOUTS } from './layouts.js';
@@ -10,15 +12,16 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement;
 
-/** What becomes a tile. The first list scrolls with the page, the second stays in the window. */
-const PAGE_TILES = `.hero-copy, .era-note, .scroll-cue, .section-head, .text-body, .portrait, .stat, .tl-item, .card, .tag-group,
-  .list-item, .gallery figure, .table-wrap, .contact > div:first-child, .contact-link, .section-cta .btn, .empty, .footer .wrap`;
-const FIXED_TILES = '.nav, .rail, .dock-btn';
+/** Plain panels on the glass sheet (CSS only), and the small glass tiles that float over it in the window. */
+const PANELS = `.era-note, .portrait, .stat, .tl-item, .card, .tag-group, .list-item, .gallery figure, .table-wrap,
+  .contact > div:first-child, .contact-link, .empty, .rail`;
+const FIXED_TILES = '.nav, .dock-btn, .sundial';
+const SEASON_NAMES = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
 // limit: how dark (light theme) or how bright (dark theme) the glass may get behind text, as relative luminance
 const GLASS = {
-  light: { dark: false, color: [0.93, 0.965, 0.95], tint: 0.12, limit: 0.56, frost: 0.84 },
-  dark: { dark: true, color: [0.03, 0.08, 0.12], tint: 0.26, limit: 0.055, frost: 0.82 },
+  light: { dark: false, color: [0.93, 0.965, 0.95], tint: 0.12, limit: 0.56, frost: 0.84, mist: [0.9, 0.93, 0.94] },
+  dark: { dark: true, color: [0.03, 0.08, 0.12], tint: 0.26, limit: 0.055, frost: 0.82, mist: [0.36, 0.43, 0.49] },
 };
 const between = (a, b) => a + Math.random() * (b - a);
 const isDark = matchMedia('(prefers-color-scheme: dark)');
@@ -142,7 +145,7 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   const fold = () => dock.classList.toggle('folded', scrollY > innerHeight * 0.4 && !watching);
 
   // theme-boot.js has hidden the page already when the garden is to be seen on its own first
-  let intro = root.classList.contains('watching'), watching = intro;
+  let intro = root.classList.contains('watching'), watching = intro, sheetOn = !watching;
   label(watching);
   render.hidden = !watching;
   // ?view=garden (the link on the GitHub profile) is for the garden alone: it stays until someone asks for the page
@@ -155,14 +158,29 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   } else pointer.remove();
   addEventListener('scroll', fold, { passive: true });
 
-  // --- tiles, and the two canvases that paint their glass
-  for (const el of [...$$(PAGE_TILES), ...$$(FIXED_TILES), $('.modal-card')]) el.classList.add('tile');
-  const pageGlass = document.createElement('div');
-  pageGlass.className = 'glass-page';
-  const pageCanvas = document.createElement('canvas'), windowCanvas = document.createElement('canvas');
-  pageGlass.append(pageCanvas);
+  // --- the sundial: where the sun (or moon) stands over this garden, and its season
+  const dial = document.createElement('div');
+  dial.className = 'sundial';
+  dial.setAttribute('role', 'img');
+  dial.hidden = true;
+  dial.innerHTML = `<svg viewBox="0 0 40 24" width="40" height="24" aria-hidden="true" shape-rendering="crispEdges">
+      <path class="sd-arc" d="M4 21a16 16 0 0 1 32 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/>
+      <rect class="sd-ground" x="1" y="21" width="38" height="1.4"/><rect class="sd-body" width="5" height="5"/></svg>
+    <span class="sd-text"><b class="sd-time"></b><span class="sd-season"><i></i><span></span></span></span>`;
+  document.body.append(dial);
+  // the era diagram's hero note joins the hero's grid, so the two line up with the page's edges
+  const heroInner = $('.hero-inner');
+  if (note && heroInner) heroInner.append(note);
+
+  // --- panels, tiles, the sheet of glass under the page and the canvas over it for the small tiles
+  for (const el of $$(PANELS)) el.classList.add('panel');
+  for (const el of [...$$(FIXED_TILES), $('.modal-card')]) el.classList.add('tile');
+  const sheet = document.createElement('div');
+  sheet.className = 'glass-sheet';
+  const sheetCanvas = document.createElement('canvas'), windowCanvas = document.createElement('canvas');
+  sheetCanvas.className = 'glass-under';
   windowCanvas.className = 'glass-fixed';
-  for (const c of [pageGlass, windowCanvas]) { c.setAttribute('aria-hidden', 'true'); document.body.append(c); }
+  for (const c of [sheet, sheetCanvas, windowCanvas]) { c.setAttribute('aria-hidden', 'true'); document.body.append(c); }
 
   // --- the garden, after the text has been painted: building a world takes about half a second
   let layers = [], pond = null, mouse = null, raf = 0;
@@ -183,23 +201,22 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     const g = isDark.matches ? GLASS.dark : GLASS.light;
     return lessClear.matches ? { ...g, tint: g.tint + 0.18, frost: 1 } : g;
   };
-  const revealed = (el) => { const r = el.closest('.reveal'); return !r || r.classList.contains('in'); };
   function windowTileReady(el) {
     if (!modal.hidden) return false; // the dialog has this layer to itself
-    if (el.closest('.dock')) return !el.hidden;
-    return !watching && (el !== rail || rail.classList.contains('show'));
+    if (el.closest('.dock') || el === dial) return !el.hidden;
+    return !watching;
   }
 
   function startGlass() {
     pond = new PondSource(frame());
-    const make = (canvas, fixed) => {
+    const make = (canvas, fixed, fine = false) => {
       canvas.addEventListener('webglcontextlost', stopGlass, { once: true });
-      const l = new GlassLayer({ canvas, source: pond, fixed, theme: themeNow(), reduced });
+      const l = new GlassLayer({ canvas, source: pond, fixed, theme: themeNow(), reduced, fine });
       layers.push(l);
       return l;
     };
-    const page = make(pageCanvas, false), win = make(windowCanvas, true);
-    for (const el of $$(PAGE_TILES)) page.add(el, { ready: () => !watching && revealed(el) });
+    const under = make(sheetCanvas, true, true), win = make(windowCanvas, true);
+    under.add(sheet, { sheet: true, ready: () => sheetOn });
     for (const el of $$(FIXED_TILES)) win.add(el, { ready: () => windowTileReady(el) });
     // queued behind the garden's own step, so the glass is painted in the same frame as the water
     const { win: w } = pond;
@@ -229,7 +246,30 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
       console.warn('The glass falls back to CSS:', e.message);
     }
     if (intro && !stay) countDown();
+    tellTime();
   });
+
+  // --- the sundial reads the garden's own clock
+  function tellTime() {
+    let e;
+    try { e = frame().contentWindow.zen.engine; } catch { e = null; }
+    if (!e?.hour) { dial.hidden = true; return; }
+    const h = e.hour(), season = e.season() % 4, day = h >= 6 && h < 18;
+    // the sun crosses the arc from 6 to 18; the moon takes the night
+    const f = day ? (h - 6) / 12 : ((h + 6) % 24) / 12, a = Math.PI * (1 - f);
+    const body = $('.sd-body', dial);
+    body.setAttribute('x', (20 + Math.cos(a) * 16 - 2.5).toFixed(1));
+    body.setAttribute('y', (21 - Math.sin(a) * 16 - 2.5).toFixed(1));
+    dial.dataset.sky = day ? 'day' : 'night';
+    dial.dataset.season = season;
+    const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+    const time = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, name = T('garden_season_' + season, SEASON_NAMES[season]);
+    $('.sd-time', dial).textContent = time;
+    $('.sd-season span', dial).textContent = name;
+    dial.setAttribute('aria-label', T('garden_dial', 'Garden time') + ` ${time}, ${name}`);
+    if (dial.hidden) { dial.hidden = false; for (const l of layers) l.dirty = true; }
+  }
+  setInterval(() => { if (!document.hidden) tellTime(); }, 5000);
 
   // --- the project dialog is a tile too, over a shade
   function onDialog() {
@@ -264,7 +304,14 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
       history.replaceState(history.state, '', u);
     }
     if (on) keepY = scrollY;
-    root.classList.toggle('watching', on);
+    // to the garden: the page fades as the mist rises; back to the page: it comes as the mist clears
+    const swap = () => {
+      sheetOn = !on;
+      root.classList.toggle('watching', on);
+      if (!on && keepY !== null) scrollTo({ top: keepY, behavior: 'instant' });
+    };
+    if (on) root.classList.add('watching');
+    mistThen(swap);
     for (const el of [$('#nav'), $('#main'), rail, $('#footer'), $('.skip')]) if (el) el.inert = on;
     feed.hidden = render.hidden = !on;
     label(on);
@@ -277,8 +324,27 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     const touch = matchMedia('(hover: none)').matches;
     hint.textContent = !on ? '' : touch ? T('garden_hint_touch', 'Tap the water to feed the koi.') : T('garden_hint', 'Click the water to feed the koi. Esc brings the page back.');
     if (on) hintTimer = setTimeout(() => { hint.textContent = ''; }, 7000);
-    else if (keepY !== null) scrollTo({ top: keepY, behavior: 'instant' });
     for (const l of layers) l.dirty = true;
+  }
+  /** A mist rises over the garden, `then` runs while it is thickest, and it clears again. About a second. */
+  let mistRaf = 0;
+  function mistThen(then) {
+    const under = layers[0];
+    cancelAnimationFrame(mistRaf);
+    if (!under || reduced) { if (under) under.mist = 0; then(); if (under) under.snap(sheet); return; }
+    const t0 = performance.now(), UP = 420, DOWN = 780, ease = (x) => x * x * (3 - 2 * x);
+    let done = false;
+    const step = (now) => {
+      const e = now - t0;
+      if (e < UP) under.mist = Math.max(under.mist, ease(e / UP));
+      else {
+        if (!done) { done = true; then(); under.snap(sheet); }
+        under.mist = 1 - ease(Math.min(1, (e - UP) / DOWN));
+      }
+      under.dirty = true;
+      if (e < UP + DOWN) mistRaf = requestAnimationFrame(step); else under.mist = 0;
+    };
+    mistRaf = requestAnimationFrame(step);
   }
   function onToggle() { watch(!watching); toggle.focus({ preventScroll: true }); }
   function onKey(e) { if (e.key === 'Escape' && watching) { e.preventDefault(); onToggle(); } }
