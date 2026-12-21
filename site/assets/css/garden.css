@@ -25,15 +25,17 @@ html.theme-garden {
   --edge: clamp(14px, 2vw, 28px);
   --navh: 58px;
   --gut: 24px;
-  /* pixel-stepped corners, like the garden's own art */
-  --px6: polygon(0 6px, 2px 6px, 2px 4px, 4px 4px, 4px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 4px) 2px, calc(100% - 4px) 4px, calc(100% - 2px) 4px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 4px calc(100% - 2px), 4px calc(100% - 4px), 2px calc(100% - 4px), 2px calc(100% - 6px), 0 calc(100% - 6px));
-  --px4: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+  --side: clamp(16px, 4vw, 56px);
+  /* the history card down the left, under the menu bar and lined up with it; the pages take the rest */
+  --railw: clamp(250px, 21vw, 330px);
+  --page-l: calc(var(--edge) + var(--railw) + clamp(28px, 3.4vw, 64px));
+  --page-r: calc(var(--edge) + 14px);
   --water: #4d8f90;
   --cast: 0 22px 44px -20px rgba(6, 22, 30, 0.6), 0 3px 10px -2px rgba(6, 22, 30, 0.28);
   --font-display: "Jersey 10", ui-rounded, system-ui, sans-serif;
   --font-hand: var(--font-display);
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --r: 30px;
+  --r: 22px;
   --pad: 32px;
   --content-max: 1180px;
   color-scheme: light dark;
@@ -61,7 +63,7 @@ html.theme-garden {
     --cast: 0 24px 48px -18px rgba(0, 0, 0, 0.75), 0 3px 10px -2px rgba(0, 0, 0, 0.45);
   }
 }
-@media (max-width: 680px) { html.theme-garden { --r: 24px; --pad: 24px; } }
+@media (max-width: 680px) { html.theme-garden { --r: 20px; --pad: 22px; } }
 
 .theme-garden body { background: none; position: relative; font-size: 16.5px; line-height: 1.6; }
 .theme-garden :is(.underline-doodle .doodle, .tag-group h3 .doodle, .contact-doodle, .era-note .arrow) { display: none; }
@@ -86,19 +88,25 @@ html.theme-garden {
 .theme-garden.watching:not(.glass-on) .glass-sheet { opacity: 0; }
 .glass-under { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
 .glass-fixed { position: fixed; top: 0; left: 0; z-index: 29; pointer-events: none; }
+/* the clouds that pass between the page and the garden go over everything */
+.cloud-sky { position: fixed; inset: 0; pointer-events: none; visibility: hidden; }
+/* under the menu bar it is the strip of glass that hides the page scrolling up past the bar; while a ripple crosses
+   the window it comes up over the bar (the bar is cut away with the page) but stays under the corner buttons */
+.glass-cloud { position: fixed; top: 0; left: 0; z-index: 28; pointer-events: none; }
+.passing .glass-cloud { z-index: 30; }
 :is(.glass-under, .glass-fixed) { opacity: 0; transition: opacity 0.9s ease 0.2s; }
 .glass-on :is(.glass-under, .glass-fixed) { opacity: 1; }
 .theme-garden :is(#main, .footer) { position: relative; z-index: 1; }
 
 /* panels: plain cards on the sheet */
 .theme-garden .panel {
-  border: 0; border-radius: 0; clip-path: var(--px6); padding: var(--pad); color: var(--ink); background: var(--card);
+  border: 0; border-radius: var(--r); padding: var(--pad); color: var(--ink); background: var(--card);
   box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: opacity 0.75s ease, transform 0.6s var(--ease-out), box-shadow 0.2s;
 }
 
 .theme-garden .tile {
-  border: 0; border-radius: 8px; padding: var(--pad); color: var(--ink); background: var(--tile);
+  border: 0; border-radius: 20px; padding: var(--pad); color: var(--ink); background: var(--tile);
   box-shadow: var(--cast), inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.4);
   transition: background-color 0.9s ease 0.2s, opacity 0.75s ease, transform 0.6s var(--ease-out);
 }
@@ -117,15 +125,15 @@ html.theme-garden {
 .theme-garden a { text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .theme-garden code { background: var(--fill); }
 .theme-garden .btn {
-  border: 0; border-radius: 0; clip-path: var(--px4); background: var(--fill); color: var(--ink); font-weight: 650;
+  border: 0; border-radius: 13px; background: var(--fill); color: var(--ink); font-weight: 650;
   box-shadow: inset 0 0 0 1px var(--line); transition: transform 0.2s var(--ease-out), background-color 0.2s, box-shadow 0.2s;
 }
-.theme-garden :is(.panel, .btn):focus-visible { outline-offset: -4px; }
+
 .theme-garden .btn:hover { transform: translateY(-2px); color: var(--ink); box-shadow: inset 0 0 0 1.5px currentColor; }
 .theme-garden .btn:active { transform: scale(0.97); }
 .theme-garden .btn-primary { background: #b83420; color: #fff8ea; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 18px -8px rgba(120, 24, 10, 0.8); }
 .theme-garden .btn-primary:hover { background: #a52c1a; color: #fff8ea; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 22px -8px rgba(120, 24, 10, 0.9); }
-.theme-garden .chip:nth-child(n) { border: 0; border-radius: 2px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-weight: 600; padding: 0.5em 0.75em; }
+.theme-garden .chip:nth-child(n) { border: 0; border-radius: 10px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-weight: 600; padding: 0.5em 0.75em; }
 .theme-garden .chip:hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
 /* pixels, like everything in the garden */
 .theme-garden .level i { width: 6px; height: 6px; border-radius: 0; border: 0; background: color-mix(in srgb, var(--ink) 24%, transparent); }
@@ -137,7 +145,7 @@ html.theme-garden {
 /* icons sit on small squares in the colours of the koi */
 .theme-garden :is(.card-icon, .tl-dot, .list-item > .icon, .stat > .doodle, .contact-link > .doodle) {
   --koi: #b83420;
-  width: 46px; height: 46px; padding: 10px; border: 0; border-radius: 0; clip-path: var(--px4); color: #fff8ea; background: var(--koi);
+  width: 46px; height: 46px; padding: 10px; border: 0; border-radius: 13px; color: #fff8ea; background: var(--koi);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.18), 0 6px 12px -6px rgba(0, 0, 0, 0.5);
 }
 .theme-garden :is(.tl-item, .list-item, .stat, .contact-link):nth-child(4n + 2) > *, .theme-garden .card:nth-child(4n + 2) .card-icon { --koi: #23617f; }
@@ -150,107 +158,110 @@ html.theme-garden {
 /* one bar from edge to edge; the sundial sits on its right end. The links show while they fit (garden.js sets .tight) */
 .theme-garden .nav {
   top: var(--edge); left: var(--edge); right: var(--edge); width: auto; margin: 0; min-height: var(--navh);
-  padding: 0 calc(var(--dial) + 4px) 0 10px; gap: 12px; flex-wrap: nowrap;
+  padding: 0 calc(var(--dial) + 4px) 0 10px; gap: 12px; flex-wrap: nowrap; border-radius: 20px;
 }
 .theme-garden.glass-on .nav.scrolled { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .theme-garden .logo { gap: 0.6rem; flex: none; }
-.theme-garden .logo-mark { width: 36px; height: 36px; font-size: 1.4rem; color: #fff8ea; background: #b83420; border-radius: 0; clip-path: var(--px4); }
+.theme-garden .logo-mark { width: 38px; height: 38px; font-size: 1.4rem; color: #fff8ea; background: #b83420; border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4); }
 .theme-garden .logo-mark .doodle { display: none; }
 .theme-garden .logo-name { font-size: 1.5rem; }
 .theme-garden .nav:not(.tight) .nav-links { display: flex; position: static; flex: 1; min-width: 0; margin: 0; padding: 0; flex-flow: row nowrap; justify-content: center; align-items: center; gap: 2px; background: none; box-shadow: none; }
-.theme-garden .nav-links a { font-size: 0.86rem; font-weight: 600; padding: 0.5rem 0.6rem; border-radius: 0; color: var(--ink-soft); white-space: nowrap; transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; }
+.theme-garden .nav-links a { font-size: 0.86rem; font-weight: 600; padding: 0.5rem 0.65rem; border-radius: 11px; color: var(--ink-soft); white-space: nowrap; transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; }
 .theme-garden .nav-links a::after { content: none; }
 .theme-garden .nav-links a:hover { background: var(--fill); color: var(--ink); }
-.theme-garden .nav-links a.active { background: none; color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
-.theme-garden .nav .nav-cta { display: inline-flex; margin-left: 0.3rem; padding: 0.4rem 0.7rem; font-size: 0.82rem; white-space: nowrap; }
+.theme-garden .nav-links a.active { background: var(--fill); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-garden .nav .nav-cta { display: inline-flex; margin-left: 0.3rem; padding: 0.4rem 0.75rem; font-size: 0.82rem; border-radius: 11px; white-space: nowrap; }
 .theme-garden .nav-cta .doodle { display: none; }
 .theme-garden .nav:not(.tight) .burger { display: none; }
 .theme-garden .nav.tight { flex-wrap: wrap; align-content: flex-start; }
 .theme-garden .nav.tight .logo { min-height: var(--navh); }
-.theme-garden .nav.tight .burger { display: inline-flex; margin-left: auto; padding: 7px; border-radius: 0; }
+.theme-garden .nav.tight .burger { display: inline-flex; margin-left: auto; padding: 7px; border-radius: 11px; }
 .theme-garden .nav.tight .burger .doodle { width: 30px; height: 30px; }
 .theme-garden .nav.tight .nav-links { display: none; position: static; order: 10; flex-basis: 100%; margin: 0 calc(-1 * var(--dial) - 4px) 0 0; padding: 0 0 12px; flex-flow: row wrap; justify-content: flex-start; gap: 6px; background: none; box-shadow: none; }
 .theme-garden .nav.tight.open .nav-links { display: flex; }
-.theme-garden .nav.tight .nav-links a, .theme-garden .nav.tight .nav-cta { font-size: 1rem; padding: 0.6rem 0.8rem; margin: 0; background: var(--fill); }
+.theme-garden .nav.tight .nav-links a, .theme-garden .nav.tight .nav-cta { font-size: 1rem; padding: 0.6rem 0.85rem; margin: 0; background: var(--fill); }
 
 /* ---- hero -------------------------------------------------------------------- */
-/* the pond shows through clear glass at the top; the name and the words below it sit on frost (glass.js, uClear) */
-.theme-garden .hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; padding: calc(var(--edge) + var(--navh) + 40px) 0 calc(92px + env(safe-area-inset-bottom)); }
-.theme-garden .hero-inner { padding-left: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); align-items: end; }
+/* the first screen is the pond through clear glass; the glass frosts across the middle of the screen
+   (glass.js, uClear) and everything of the hero sits below that, on the first screen, lined up with the menu bar */
+.theme-garden .hero { min-height: 0; height: 100svh; min-height: 520px; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 0 clamp(22px, 4.5svh, 48px); }
+.theme-garden .hero > .wrap, .theme-garden .hero-inner { width: auto; max-width: none; margin-inline: calc(var(--edge) + 14px); }
+/* a first row that takes the slack, so the words sit together at the foot, level with the bottom of the card */
+.theme-garden .hero-inner { padding-left: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) repeat(6, auto); column-gap: var(--gut); align-items: start; }
 .theme-garden .hero-copy { display: contents; }
 .theme-garden .hero-copy > * { grid-column: 1 / 9; animation-name: surface; }
-.theme-garden .hero-copy > .pill { grid-row: 1; grid-column: 1 / -1; justify-self: start; margin-bottom: 18px; background: var(--tile); }
-.theme-garden .hero h1 { grid-row: 2; grid-column: 1 / -1; font-size: clamp(3rem, 10.8vw, 9.6rem); line-height: 0.86; margin: 0 0 22px; overflow-wrap: anywhere; text-wrap: balance;
+.theme-garden .hero-copy > .pill { grid-row: 2; justify-self: start; margin-bottom: clamp(8px, 1.6svh, 16px); background: var(--tile); }
+.theme-garden .hero h1 { grid-row: 3; grid-column: 1 / 9; font-size: clamp(2.6rem, min(9.6vw, 14.5svh), 9.6rem); line-height: 0.86; margin: 0 0 clamp(8px, 2svh, 22px); overflow-wrap: anywhere; text-wrap: balance;
   text-shadow: 0 2px 0 rgba(255, 255, 255, 0.45), 0 8px 30px rgba(255, 255, 255, 0.5); }
 @media (prefers-color-scheme: dark) { .theme-garden .hero h1 { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 8px 30px rgba(0, 0, 0, 0.4); } }
-.theme-garden .hero-hello { grid-row: 3; font-size: 1.75rem; line-height: 1.15; color: var(--accent); margin: 0; }
-.theme-garden .hero-roles { grid-row: 4; font-size: 1.2rem; margin: 6px 0 0; }
-.theme-garden .hero-roles .word { font-size: 1.35em; }
+.theme-garden .hero-hello { grid-row: 4; font-size: clamp(1.25rem, 3svh, 1.75rem); line-height: 1.15; color: var(--accent); margin: 0; }
+.theme-garden .hero-roles { grid-row: 5; font-size: 1.15rem; margin: 4px 0 0; }
+.theme-garden .hero-roles .word { font-size: 1.3em; }
 .theme-garden .hero-roles .caret { width: 0.45em; height: 0.95em; }
-.theme-garden .hero-headline { grid-row: 5; font-size: 1.05rem; max-width: 600px; margin: 12px 0 22px; }
-.theme-garden .hero-ctas { grid-row: 6; margin-bottom: 18px; }
-.theme-garden .hero-meta { grid-row: 7; }
-.theme-garden .pill { border: 0; border-radius: 0; clip-path: var(--px4); background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
-.theme-garden .pill i { border-radius: 0; background: var(--accent-3); }
-.theme-garden .socials a { border: 0; border-radius: 0; clip-path: var(--px4); width: 44px; height: 44px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-garden .hero-headline { grid-row: 6; font-size: 1rem; max-width: 600px; margin: clamp(6px, 1.2svh, 12px) 0 clamp(10px, 2.2svh, 22px); }
+.theme-garden .hero-ctas { grid-row: 7; grid-column: 1 / 5; margin: 0; align-self: center; }
+.theme-garden .hero-meta { grid-row: 7; grid-column: 5 / 9; align-self: center; justify-self: start; margin: 0; }
+.theme-garden .pill { border: 0; border-radius: 12px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+.theme-garden .pill i { border-radius: 2px; background: var(--accent-3); }
+.theme-garden .socials a { border: 0; border-radius: 13px; width: 44px; height: 44px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
 .theme-garden .socials a:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1.5px var(--accent); }
 @keyframes surface { from { opacity: 0; transform: translateY(14px); } }
+.theme-garden .scroll-cue { display: none; }
 
-/* the hero's era: a small card on the right, its diagram beside the words */
-.theme-garden .era-note { grid-row: 3 / 8; grid-column: 9 / -1; align-self: end; position: relative; inset: auto; width: auto; margin: 0 0 18px; transform: none; animation: none;
-  display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 14px; align-items: start; padding: 14px; font-size: 0.86rem; }
+/* the hero's era: a card at the right, its foot level with the buttons */
+.theme-garden .era-note { grid-row: 1 / 8; grid-column: 10 / -1; align-self: end; position: relative; inset: auto; width: auto; margin: 0; transform: none; animation: none; font-size: 0.86rem; }
 .theme-garden .era-note::before { content: none; }
-.theme-garden .era-note > * { grid-column: 2; margin: 0; }
-.theme-garden .era-note .pixel-diagram { grid-column: 1; grid-row: 1 / span 4; margin: 0; }
-.theme-garden .era-note .year { font-size: 1.6rem; line-height: 1; color: var(--accent); }
-.theme-garden .era-note strong { font-size: 1.3rem; line-height: 1.05; margin-bottom: 4px; }
-.theme-garden .era-note p { line-height: 1.45; color: var(--ink-soft); }
-.theme-garden .era-note .note { grid-column: 1 / -1; font-family: inherit; font-size: 0.8rem; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-.theme-garden .pixel-diagram { display: block; width: 100%; aspect-ratio: 104 / 64; image-rendering: pixelated; color: var(--ink); border-radius: 0; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
-@media (max-width: 1100px) { .theme-garden .hero-copy > *:not(h1, .pill) { grid-column: 1 / 8; } .theme-garden .era-note { grid-column: 8 / -1; } }
+.theme-garden .era-note .year { font-size: 1.9rem; line-height: 1; color: var(--accent); }
+.theme-garden .era-note strong { font-size: 1.3rem; line-height: 1.08; }
+.theme-garden .era-note p { margin: 0.4rem 0 0; }
+.theme-garden .era-note .note { font-family: inherit; font-size: 0.8rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.theme-garden .pixel-diagram { display: block; width: 100%; aspect-ratio: 104 / 64; margin-bottom: 0.8rem; image-rendering: pixelated; color: var(--ink); border-radius: 12px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-garden .era-note .pixel-diagram { width: auto; height: clamp(70px, 15svh, 150px); max-width: 100%; }
+@media (max-height: 860px) { .theme-garden .era-note .note { display: none; } }
+@media (max-width: 1240px) { .theme-garden .hero h1 { font-size: clamp(2.6rem, min(8.4vw, 13svh), 9.6rem); } .theme-garden .era-note { grid-column: 9 / -1; } }
 @media (max-width: 900px) {
+  .theme-garden .hero { height: auto; min-height: 100svh; padding-top: 42svh; justify-content: flex-start; }
+  .theme-garden .hero > .wrap, .theme-garden .hero-inner { margin-inline: var(--side); }
   .theme-garden .hero-inner { grid-template-columns: minmax(0, 1fr); }
-  .theme-garden .hero-copy > *, .theme-garden .hero-copy > *:not(h1, .pill) { grid-column: 1; }
-  .theme-garden .era-note { grid-row: auto; grid-column: 1; max-width: 440px; margin-top: 8px; }
+  .theme-garden .hero-copy > *, .theme-garden .hero h1 { grid-column: 1; }
+  .theme-garden .hero-meta { grid-row: 8; margin-top: 14px; }
+  .theme-garden .era-note { grid-row: 9; grid-column: 1; align-self: start; max-width: 440px; margin-top: 40px; }
+  .theme-garden .era-note .pixel-diagram { width: 100%; height: auto; }
 }
-.theme-garden .scroll-cue { flex-direction: row; gap: 0.5rem; padding: 9px 18px 9px 14px; bottom: 1.4rem; font-size: 1.25rem; line-height: 1; color: var(--ink); }
-.theme-garden .scroll-cue .doodle { width: 14px; height: 22px; }
 
 /* ---- sections: room between the tiles, so the garden stays in sight ------------- */
-/* every page block shares one 12-column grid: the title on columns 1-4 stays in view while its content scrolls past on 5-12 */
-.theme-garden .wrap { width: min(var(--content-max), 100% - 2 * var(--edge)); padding-inline: 0; margin-inline: auto; }
-@media (min-width: 901px) { .theme-garden .wrap { width: min(var(--content-max), 100% - 2 * (var(--edge) + 64px)); } }
-.theme-garden .section { padding: 0 0 clamp(48px, 8vh, 72px); scroll-margin-top: calc(var(--edge) + var(--navh) + 4px); }
-.theme-garden .section > .wrap { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); row-gap: var(--gut); align-items: start; }
-/* a hairline between sections, with a + where it meets the grid's edges */
+/* one 12-column grid for the whole page. Past the hero the history of learning machines takes columns 1-4
+   (the rail, fixed), and every section is a page of its own on columns 5-12 */
+.theme-garden .wrap { width: min(var(--content-max), 100% - 2 * var(--side)); padding-inline: 0; margin-inline: auto; }
+.theme-garden .section { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: calc(var(--edge) + var(--navh) + 36px) var(--page-r) 56px var(--page-l); }
+.theme-garden .section > .wrap { width: min(1240px, 100%); margin-inline: auto; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); row-gap: var(--gut); align-items: start; }
+.theme-garden .section > .wrap > * { grid-column: 1 / -1; min-width: 0; margin-top: 0; }
+/* a hairline over each page, with a + where it meets the grid's edges */
 .theme-garden .section > .wrap::before {
-  content: ""; grid-column: 1 / -1; height: 11px; margin: 0 -5px clamp(24px, 4vh, 40px);
+  content: ""; grid-column: 1 / -1; height: 11px; margin: 0 -5px 8px;
   background: linear-gradient(var(--line), var(--line)) 0 5px / 100% 1px no-repeat, linear-gradient(var(--ink-faint), var(--ink-faint)) 5px 0 / 1px 100% no-repeat, linear-gradient(var(--ink-faint), var(--ink-faint)) calc(100% - 5px) 0 / 1px 100% no-repeat;
-  opacity: 0.8;
+  opacity: 0.7;
 }
-.theme-garden .section-head { grid-column: 1 / 5; position: sticky; top: calc(var(--edge) + var(--navh) + 28px); width: auto; max-width: none; margin: 0; }
-.theme-garden .section > .wrap > :not(.section-head) { grid-column: 5 / -1; min-width: 0; margin-top: 0; }
-@media (max-width: 1100px) { .theme-garden .section-head { grid-column: 1 / 6; } .theme-garden .section > .wrap > :not(.section-head) { grid-column: 6 / -1; } }
+.theme-garden .section-head { width: auto; max-width: 760px; margin: 0 0 8px; }
+.theme-garden .section-title { font-size: clamp(2.6rem, 4.4vw, 3.6rem); line-height: 0.95; margin: 4px 0 0; }
+.theme-garden .intro { margin: 0.7rem 0 0; font-size: 1.02rem; color: var(--ink-soft); }
+.theme-garden .eyebrow { font-size: 1.3rem; line-height: 1.2; margin: 0; }
+.theme-garden .eyebrow .doodle { color: var(--accent); width: 1.25em; height: 1.25em; }
+/* the era line and its story are in the history on the left; on narrow screens, where that is hidden, they show here */
+.theme-garden .era-chip { border: 0; border-radius: 10px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-soft); font-weight: 600; }
+.theme-garden .era-chip .year { font-size: 1.3rem; line-height: 1; color: var(--accent); }
+.theme-garden .era-insight { font-family: inherit; font-size: 0.95rem; color: var(--ink-soft); }
+@media (min-width: 901px) { .theme-garden .section-head :is(.era-chip, .era-insight) { display: none; } }
 @media (max-width: 900px) {
+  .theme-garden .section { min-height: 0; padding: 56px var(--side); }
+  .theme-garden .section > .wrap { width: 100%; }
   .theme-garden .section > .wrap { grid-template-columns: minmax(0, 1fr); }
-  .theme-garden .section-head, .theme-garden .section > .wrap > :not(.section-head) { grid-column: 1; }
-  .theme-garden .section-head { position: static; }
+  .theme-garden .section > .wrap > *, .theme-garden .section > .wrap::before { grid-column: 1; }
 }
-.theme-garden .section-title { font-size: clamp(2.4rem, 4vw, 3.4rem); line-height: 0.95; margin: 4px 0 0; }
-.theme-garden .intro { margin: 0.7rem 0 0; font-size: 0.98rem; color: var(--ink-soft); max-width: 32ch; }
-.theme-garden .eyebrow { font-size: 1.2rem; line-height: 1.2; margin: 0; }
-.theme-garden .eyebrow .doodle { color: var(--accent); width: 1.2em; height: 1.2em; }
-/* the era, as one quiet line over the title */
-.theme-garden .era-chip { display: flex; align-items: baseline; gap: 0.5rem; margin: 0 0 0.5rem; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink-faint); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.theme-garden .era-chip .year { font-size: 1.15rem; line-height: 1; color: var(--accent); letter-spacing: 0; text-transform: none; }
-.theme-garden .era-insight { font-family: inherit; font-size: 0.85rem; color: var(--ink-faint); max-width: 34ch; margin: 0.9rem 0 0; padding-top: 0.8rem; border-top: 1px solid var(--line); }
-.theme-garden .section-head .pixel-diagram { width: min(168px, 100%); margin: 0 0 16px; }
-@media (max-width: 900px) { .theme-garden .section-head .pixel-diagram { display: none; } }
-.theme-garden .section-cta .btn { padding: 0.95rem 1.5rem; border-radius: 20px; }
-.theme-garden .reveal:not(.in) { transform: translateY(26px) scale(0.985); }
-.theme-garden .reveal { transition-delay: calc(var(--i, 0) * 70ms); }
-.theme-garden .reveal.in { transition-delay: 0s; }
-
+.theme-garden .footer { padding-left: var(--page-l); padding-right: var(--page-r); }
+.theme-garden .footer .wrap { width: min(1240px, 100%); margin-inline: auto; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); row-gap: 1rem; }
+.theme-garden .footer .wrap > * { grid-column: 1 / -1; }
+@media (max-width: 900px) { .theme-garden .footer { padding-inline: var(--side); } .theme-garden .footer .wrap { grid-template-columns: minmax(0, 1fr); } .theme-garden .footer .wrap > * { grid-column: 1; } }
 .theme-garden .text-body { max-width: 70ch; font-size: 1.05rem; }
 .theme-garden .text-body > p:first-of-type { font-size: 1.18rem; color: var(--ink); }
 .theme-garden .text-body > :last-child { margin-bottom: 0; }
@@ -270,7 +281,7 @@ html.theme-garden {
 .theme-garden .tl-loc { color: var(--ink-faint); }
 
 .theme-garden .cards { gap: var(--gut); align-items: stretch; }
-@media (max-width: 1100px) { .theme-garden .cards { grid-template-columns: minmax(0, 1fr); } .theme-garden .card:last-child:nth-child(odd) { grid-column: auto; } }
+@media (max-width: 1240px) { .theme-garden .cards { grid-template-columns: minmax(0, 1fr); } .theme-garden .card:last-child:nth-child(odd) { grid-column: auto; } }
 .theme-garden .card { gap: 0.9rem; will-change: auto; }
 .theme-garden .card.in { transform: none; }
 .theme-garden .card.featured { grid-column: auto; }
@@ -280,7 +291,7 @@ html.theme-garden {
 .theme-garden .modal-card .card-title { font-size: clamp(2.2rem, 4vw, 3rem); }
 .theme-garden .card-top { flex-wrap: wrap; }
 .theme-garden .card-top > div:nth-child(2) { flex: 1 1 12rem; }
-.theme-garden .card-status { border: 0; border-radius: 2px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); text-transform: none; letter-spacing: 0; font-weight: 600; }
+.theme-garden .card-status { border: 0; border-radius: 8px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); text-transform: none; letter-spacing: 0; font-weight: 600; }
 .theme-garden .card-foot .more { font-size: 1.35rem; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .theme-garden :is(.card, .contact-link, .gallery figure).in:hover, .theme-garden .section-cta .btn:hover { transform: translateY(-5px); }
@@ -296,7 +307,7 @@ html.theme-garden {
 .theme-garden table.data :is(th, td) { border-bottom: 1px solid var(--line); }
 .theme-garden .contact { gap: var(--gut); grid-template-columns: minmax(0, 1fr); }
 .theme-garden .contact-big { font-size: clamp(1.6rem, 3.2vw, 2.4rem); line-height: 1; margin: 0; overflow-wrap: anywhere; }
-.theme-garden .contact-links { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.theme-garden .contact-links { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 .theme-garden .contact-link { padding: 18px 22px; }
 .theme-garden .contact-link:hover { box-shadow: var(--cast); }
 .theme-garden .contact-link > div { min-width: 0; overflow-wrap: anywhere; }
@@ -310,27 +321,45 @@ html.theme-garden {
   .theme-garden .list-item > .icon { grid-row: span 3; }
 }
 
-/* ---- the year ruler, footer, dialog ------------------------------------------------ */
-/* the history card is now a slim ruler on the left edge: the years in order, the one you are reading lit */
+/* ---- the history, footer, dialog ------------------------------------------------ */
+/* a short history of learning machines: columns 1-4 of the page, from under the menu bar, the era you are
+   reading open with its story */
 .theme-garden .rail { display: none; }
 @media (min-width: 901px) {
-  .theme-garden .rail { display: block; position: fixed; z-index: 30; left: var(--edge); top: calc(var(--edge) + var(--navh) + 24px); transform: none; width: 44px; padding: 10px 0; overflow: visible; clip-path: none; border-radius: 0; background: var(--card); }
+  .theme-garden .rail {
+    display: flex; flex-direction: column; position: fixed; z-index: 20; transform: none; left: var(--edge);
+    top: calc(var(--edge) + var(--navh) + 12px); bottom: var(--edge); width: var(--railw); max-height: none;
+    padding: 20px 20px 14px; overflow: hidden auto; scrollbar-width: none; border-radius: 20px;
+    opacity: 0; pointer-events: none; transition: opacity 0.5s;
+  }
+  .theme-garden .rail.show { opacity: 1; pointer-events: auto; }
 }
-.theme-garden .rail { opacity: 0; pointer-events: none; transition: opacity 0.5s; }
-.theme-garden .rail.show { opacity: 1; pointer-events: auto; }
-.theme-garden .rail-title, .theme-garden .rail .ins, .theme-garden .rail li.active .ins, .theme-garden .rail .dot, .theme-garden .rail ol::before { display: none; }
-.theme-garden .rail ol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.theme-garden .rail li { padding: 0; position: relative; }
-.theme-garden .rail button { display: block; padding: 4px 6px; position: relative; }
-.theme-garden .rail .year { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 1rem; line-height: 1; color: var(--ink-faint); transition: color 0.2s; }
-.theme-garden .rail li.active .year { font-size: 1rem; color: var(--accent); }
-.theme-garden .rail li.active button::after { content: ""; position: absolute; right: -6px; top: 50%; width: 4px; height: 4px; margin-top: -2px; background: var(--accent); }
+.theme-garden .rail-title { font-size: 1.45rem; line-height: 1.05; color: var(--ink); margin-bottom: 0.9rem; }
+.theme-garden .rail ol { flex: 1; display: flex; flex-direction: column; justify-content: space-between; max-height: 560px; }
+.theme-garden .rail .pixel-diagram { margin-bottom: 1rem; }
+.theme-garden .rail ol::before { border-left: 1px solid var(--line); left: 4px; top: 10px; bottom: 10px; }
+.theme-garden .rail li { padding: 0 0 0.6rem 1.5rem; }
+.theme-garden .rail .dot { left: 0; top: 7px; width: 9px; height: 9px; border: 0; border-radius: 3px; background: var(--ink-faint); }
+.theme-garden .rail li.active .dot { background: var(--accent); transform: scale(1.3); }
+.theme-garden .rail li.done .dot { background: var(--ink-soft); }
+.theme-garden .rail .year { font-size: 1.35rem; color: var(--ink-soft); }
+.theme-garden .rail li.active .year { font-size: 1.65rem; color: var(--accent); }
+.theme-garden .rail .ttl { font-size: 0.8rem; font-weight: 600; line-height: 1.35; opacity: 1; color: var(--ink-soft); }
+.theme-garden .rail li.active .ttl { color: var(--ink); font-size: 0.86rem; }
+.theme-garden .rail .ins { font-size: 0.82rem; line-height: 1.5; margin-top: 0.35rem; }
 .theme-garden .rail button:hover .year { color: var(--ink); }
-/* the era's name, beside its year when you point at it */
-.theme-garden .rail .ttl { display: none; position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 4px 10px; font-size: 0.78rem; font-weight: 600; line-height: 1.4; opacity: 1; color: var(--ink); background: var(--tile); box-shadow: var(--cast); }
-.theme-garden .rail button:is(:hover, :focus-visible) .ttl { display: block; }
+@media (max-height: 820px) { .theme-garden .rail li:not(.active) .ttl { display: none; } .theme-garden .rail .pixel-diagram { width: 72%; } }
 
-.theme-garden .footer { background: none; border: 0; margin: 0; padding: 2rem 0 6.5rem; }
+.theme-garden .footer { background: none; border: 0; margin: 0; padding: 1.2rem var(--page-r) calc(var(--edge) + 20px) var(--page-l); }
+/* the last section and the footer share the last page: the section takes what the footer leaves (garden.js sets --foot) */
+@media (min-width: 901px) { .theme-garden #content > .section:last-child { min-height: calc(100svh - var(--foot, 200px)); padding-bottom: 24px; } }
+@media (min-width: 901px) and (max-height: 820px) {
+  .theme-garden #content > .section:last-child { padding-top: calc(var(--edge) + var(--navh) + 20px); padding-bottom: 12px; }
+  .theme-garden #content > .section:last-child > .wrap { row-gap: 14px; }
+  .theme-garden #content > .section:last-child > .wrap::before { display: none; }
+  .theme-garden .footer .wrap { padding-top: 1rem; row-gap: 0.6rem; }
+}
+@media (max-width: 900px) { .theme-garden .footer { padding-inline: var(--side); } }
 .theme-garden .footer .wrap { border-top: 1px solid var(--line); padding-top: 1.6rem; }
 .theme-garden .footer small { color: var(--ink-faint); }
 .theme-garden .footer-note { font-size: 1.4rem; line-height: 1.2; }
@@ -339,10 +368,10 @@ html.theme-garden {
 .theme-garden:not(.glass-on) .modal { background: rgba(4, 14, 20, 0.5); }
 .theme-garden .modal-card { animation-name: surface; padding: calc(var(--pad) + 6px); scrollbar-width: thin; }
 .theme-garden.glass-on:has(body.modal-open) .glass-fixed { z-index: 49; }
-.theme-garden .modal-close { width: 40px; height: 40px; top: 18px; right: 18px; border-radius: 0; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; }
+.theme-garden .modal-close { width: 40px; height: 40px; top: 18px; right: 18px; border-radius: 12px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; }
 .theme-garden .modal-close .doodle { width: 20px; height: 20px; }
 .theme-garden .modal-card .card-top { padding-right: 3rem; flex-wrap: nowrap; }
-.theme-garden .modal-imgs img { border: 0; border-radius: 0; }
+.theme-garden .modal-imgs img { border: 0; border-radius: 14px; }
 
 /* ---- the sundial: the garden's hour and season, in the top right corner ------------- */
 /* it sits on the right end of the menu bar, behind a hairline; with the page away it gets glass of its own */
@@ -367,7 +396,7 @@ html.theme-garden {
 .sundial[data-season="1"] .sd-season i { background: #6fbf5f; }
 .sundial[data-season="2"] .sd-season i { background: #e0823d; }
 .sundial[data-season="3"] .sd-season i { background: #cfe3f0; }
-.theme-garden.watching:not(.glass-on) .sundial { background: var(--tile); border-radius: 8px; }
+.theme-garden.watching:not(.glass-on) .sundial { background: var(--tile); border-radius: 20px; }
 @media (max-width: 520px) { html.theme-garden { --dial: 88px; } .sundial svg { width: 52px; height: 22.5px; } .sd-season { font-size: 0.95rem; } }
 
 /* ---- only the garden -------------------------------------------------------------- */
@@ -375,7 +404,7 @@ html.theme-garden {
   position: fixed; z-index: 31; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
   display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; max-width: calc(100% - 32px); pointer-events: none;
 }
-.theme-garden .dock-btn { pointer-events: auto; display: inline-flex; align-items: center; gap: 0.6rem; min-height: 48px; padding: 0 20px; border-radius: 8px; font: 600 0.95rem/1 var(--font-body); color: var(--ink); cursor: pointer; }
+.theme-garden .dock-btn { pointer-events: auto; display: inline-flex; align-items: center; gap: 0.6rem; min-height: 48px; padding: 0 20px; border-radius: 18px; font: 600 0.95rem/1 var(--font-body); color: var(--ink); cursor: pointer; }
 .theme-garden .dock-btn[hidden] { display: none; }
 .theme-garden .dock-btn:active { transform: scale(0.96); }
 /* ?view=garden: a small note whose arrow points at the button that opens the portfolio */
@@ -390,7 +419,7 @@ html.theme-garden {
 @keyframes pointer-in { from { opacity: 0; } }
 @keyframes pointer-nudge { 50% { transform: translateY(5px); } }
 /* four tiles; with the page away, only their frame is left */
-.dock-icon { width: 16px; height: 16px; background: linear-gradient(currentColor 0 0) 0 0, linear-gradient(currentColor 0 0) 100% 0, linear-gradient(currentColor 0 0) 100% 100%, linear-gradient(currentColor 0 0) 0 100%; background-size: 7px 7px; background-repeat: no-repeat; transition: background-size 0.35s var(--ease-out); }
+.dock-icon { width: 16px; height: 16px; background: linear-gradient(currentColor 0 0) 0 0, linear-gradient(currentColor 0 0) 100% 0, linear-gradient(currentColor 0 0) 100% 100%, linear-gradient(currentColor 0 0) 0 100%; background-size: 7px 7px; background-repeat: no-repeat; } /* no transition: animating four gradient sizes stalls Chrome the first time */
 .watching .dock-icon { background-size: 16px 2px, 2px 16px, 16px 2px, 2px 16px; }
 /* display:none would hide the name from screen readers */
 .dock-label { overflow: hidden; white-space: nowrap; max-width: 13em; line-height: 1.4; transition: max-width 0.4s var(--ease-out), opacity 0.25s, margin 0.4s var(--ease-out); }
@@ -399,10 +428,8 @@ html.theme-garden {
 .dock-hint { flex-basis: 100%; margin: 0; text-align: right; color: #fffdf3; font: 600 0.95rem/1.4 var(--font-body); text-shadow: 0 1px 2px #04121a, 0 0 8px #04121a, 0 0 18px #04121a; }
 .dock-hint:empty { display: none; }
 
-.theme-garden :is(#main, .footer) { transition: opacity 0.45s ease; }
 .theme-garden.watching { overflow: hidden; }
-.theme-garden.watching :is(#main, .nav, .footer, .rail) { opacity: 0; visibility: hidden; transition: opacity 0.35s ease, visibility 0s 0.35s; }
-.theme-garden.arriving :is(#main, .nav, .footer, .rail) { transition: opacity 1.4s ease 0.15s; }
+.theme-garden.watching :is(#main, .nav, .footer, .rail) { opacity: 0; visibility: hidden; } /* the ripple does the changing over (garden.js) */
 .theme-garden.watching body { pointer-events: none; }
 .theme-garden.watching koi-sanctuary { pointer-events: auto; }
 

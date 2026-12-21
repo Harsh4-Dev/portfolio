@@ -3,7 +3,7 @@
  * this file puts a living pixel-art garden behind it (site/koi/), lays one sheet of liquid glass over
  * the whole window for the page to sit on (glass.js), adds a small sundial for the garden's hour and
  * season, and the corner button that lifts the glass away so only the garden is left. The page and the
- * garden change places under a passing mist.
+ * garden change places in a ripple that spreads from the corner button.
  */
 import { GlassLayer, PondSource } from './glass.js';
 import { LAYOUTS } from './layouts.js';
@@ -21,8 +21,8 @@ const SEASON_NAMES = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
 // limit: how dark (light theme) or how bright (dark theme) the glass may get behind text, as relative luminance
 const GLASS = {
-  light: { dark: false, color: [0.93, 0.965, 0.95], tint: 0.12, limit: 0.56, frost: 0.84, mist: [0.9, 0.93, 0.94] },
-  dark: { dark: true, color: [0.03, 0.08, 0.12], tint: 0.26, limit: 0.055, frost: 0.82, mist: [0.36, 0.43, 0.49] },
+  light: { dark: false, color: [0.93, 0.965, 0.95], tint: 0.12, limit: 0.56, frost: 0.84 },
+  dark: { dark: true, color: [0.03, 0.08, 0.12], tint: 0.26, limit: 0.055, frost: 0.82 },
 };
 const between = (a, b) => a + Math.random() * (b - a);
 const isDark = matchMedia('(prefers-color-scheme: dark)');
@@ -126,11 +126,7 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   };
   const note = $('#era-note');
   if (note && F('show_scene')) addDiagram(note).setShape(heroShape);
-  // each section draws the architecture of its era beside its title
-  if (F('show_scene')) for (const head of $$('.section[data-shape] .section-head')) {
-    const shape = head.closest('.section').dataset.shape;
-    if (shape) addDiagram(head).setShape(shape);
-  }
+  const railDiagram = rail && F('show_scene') ? addDiagram(rail) : null;
 
   const dock = document.createElement('div');
   dock.className = 'dock';
@@ -148,10 +144,18 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   };
   // past the hero the button folds to its icon, out of the way of the text
   // on a phone it is folded from the start, so it covers less of the text
-  const fold = () => dock.classList.toggle('folded', (scrollY > innerHeight * 0.4 || innerWidth < 600) && !watching);
+  // and while it would sit over the hero's card
+  const eraNote = $('.era-note');
+  const overCard = () => {
+    if (!eraNote) return false;
+    const a = eraNote.getBoundingClientRect(), b = dock.getBoundingClientRect();
+    return a.right > b.right - 240 && a.bottom > b.top - 12 && a.top < b.bottom + 12; // the open button's width, so it does not flicker
+  };
+  const fold = () => dock.classList.toggle('folded', (scrollY > innerHeight * 0.4 || innerWidth < 600 || overCard()) && !watching);
 
   // theme-boot.js has hidden the page already when the garden is to be seen on its own first
   let intro = root.classList.contains('watching'), watching = intro, sheetOn = !watching;
+  let passing = false; // a ripple is crossing the window
   label(watching);
   render.hidden = !watching;
   // ?view=garden (the link on the GitHub profile) is for the garden alone: it stays until someone asks for the page
@@ -163,6 +167,12 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     feed.hidden = false;
   } else pointer.remove();
   addEventListener('scroll', fold, { passive: true });
+  addEventListener('resize', fold);
+  // how tall the footer is, so the last section and the footer fit one screen together (garden.css)
+  const footer = $('#footer');
+  const footHeight = () => { if (footer) root.style.setProperty('--foot', `${footer.offsetHeight}px`); };
+  if (footer) new ResizeObserver(footHeight).observe(footer);
+  requestAnimationFrame(fold);
 
   // --- the sundial: a pixel sun (or moon) on its arc over the horizon, and the season under it
   const dial = document.createElement('div');
@@ -204,10 +214,13 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   for (const el of [...$$(FIXED_TILES), $('.modal-card')]) el.classList.add('tile');
   const sheet = document.createElement('div');
   sheet.className = 'glass-sheet';
-  const sheetCanvas = document.createElement('canvas'), windowCanvas = document.createElement('canvas');
+  const sheetCanvas = document.createElement('canvas'), windowCanvas = document.createElement('canvas'), cloudCanvas = document.createElement('canvas');
   sheetCanvas.className = 'glass-under';
   windowCanvas.className = 'glass-fixed';
-  for (const c of [sheet, sheetCanvas, windowCanvas]) { c.setAttribute('aria-hidden', 'true'); document.body.append(c); }
+  cloudCanvas.className = 'glass-cloud'; // over everything: a passing bank of cloud hides the page and the garden alike
+  const sky = document.createElement('div');
+  sky.className = 'cloud-sky';
+  for (const c of [sheet, sky, sheetCanvas, windowCanvas, cloudCanvas]) { c.setAttribute('aria-hidden', 'true'); document.body.append(c); }
 
   // --- the garden, after the text has been painted: building a world takes about half a second
   let layers = [], pond = null, mouse = null, raf = 0;
@@ -243,9 +256,14 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
       layers.push(l);
       return l;
     };
-    const under = make(sheetCanvas, true, true), win = make(windowCanvas, true);
+    const under = make(sheetCanvas, true, true), win = make(windowCanvas, true), clouds = make(cloudCanvas, true, true);
     under.add(sheet, { sheet: true, ready: () => sheetOn, clear: heroClear });
-    for (const el of $$(FIXED_TILES)) win.add(el, { ready: () => windowTileReady(el) });
+    clouds.add(sky, { sheet: true, ready: () => false, role: 2 });
+    // the same frosted sheet again, over the page but under the menu bar, from the top of the window to the bar's
+    // middle: what scrolls up past the bar goes under glass instead of showing above it
+    const navEl = $('.nav');
+    clouds.add(sheet, { sheet: true, ready: () => sheetOn, clear: heroClear, band: () => navEl ? navEl.getBoundingClientRect().top + navEl.offsetHeight / 2 : 0 });
+    for (const el of $$(FIXED_TILES)) win.add(el, { ready: () => windowTileReady(el), role: el.matches('.nav') ? 0 : 1 });
     // queued behind the garden's own step, so the glass is painted in the same frame as the water
     const { win: w } = pond;
     const loop = (now) => {
@@ -256,12 +274,12 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     root.classList.add('glass-on');
     onDialog();
   }
-  // clear glass over the top of the hero, frosted from the name down: the reading part always sits on frost
-  const heroName = $('.hero h1');
+  // clear glass over the top half of the hero, frosted from the middle of the screen down, where the words start
+  const hero = $('#top');
   function heroClear() {
-    if (!heroName) return null;
-    const r = heroName.getBoundingClientRect();
-    return [r.top - Math.max(120, r.height * 1.2), r.bottom];
+    if (!hero) return null;
+    const top = hero.getBoundingClientRect().top;
+    return [top + innerHeight * 0.36, top + innerHeight * 0.56];
   }
   function stopGlass() {
     try { pond?.win.cancelAnimationFrame(raf); } catch { /* that garden is gone */ }
@@ -307,7 +325,7 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   function onDialog() {
     const win = layers[1], card = $('.modal-card');
     if (!win) return;
-    if (modal.hidden) win.remove(card); else win.add(card);
+    if (modal.hidden) win.remove(card); else win.add(card, { role: 1 });
     win.scrim = modal.hidden ? 0 : 0.42;
     win.dirty = true;
   }
@@ -336,14 +354,8 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
       history.replaceState(history.state, '', u);
     }
     if (on) keepY = scrollY;
-    // to the garden: the page fades as the mist rises; back to the page: it comes as the mist clears
-    const swap = () => {
-      sheetOn = !on;
-      root.classList.toggle('watching', on);
-      if (!on && keepY !== null) scrollTo({ top: keepY, behavior: 'instant' });
-    };
-    if (on) root.classList.add('watching');
-    mistThen(swap);
+    // a ripple spreads from the corner button: the page goes with it, or comes back inside it
+    rippleThen(on);
     for (const el of [$('#nav'), $('#main'), rail, $('#footer'), $('.skip')]) if (el) el.inert = on;
     feed.hidden = render.hidden = !on;
     label(on);
@@ -358,28 +370,56 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
     if (on) hintTimer = setTimeout(() => { hint.textContent = ''; }, 7000);
     for (const l of layers) l.dirty = true;
   }
-  /** A bank of the garden's mist rolls in with its wind, `then` runs once it covers the window, and it rolls on. */
-  let mistRaf = 0;
-  function mistThen(then) {
-    const under = layers[0];
-    cancelAnimationFrame(mistRaf);
-    const clear = () => { if (under) { under.mist = under.mistOut = 0; under.dirty = true; } };
-    if (!under || reduced) { clear(); then(); if (under) under.snap(sheet); return; }
-    const t0 = performance.now(), IN = 620, OUT = 1000, ease = (x) => x * x * (3 - 2 * x);
-    under.mistOut = 0;
-    let done = false;
-    const step = (now) => {
-      const e = now - t0;
-      if (e < IN) under.mist = Math.max(under.mist, ease(e / IN));
-      else {
-        under.mist = 1;
-        if (!done) { done = true; then(); under.snap(sheet); }
-        under.mistOut = ease(Math.min(1, (e - IN) / OUT));
-      }
-      under.dirty = true;
-      if (e < IN + OUT) mistRaf = requestAnimationFrame(step); else clear();
+  /** The page and the garden change places in a ripple that spreads from the corner button. Going to the garden,
+   *  the page is cut away inside the ring as it grows; coming back, the page shows inside it. The glass draws the
+   *  ring (glass.js, ripple) and cuts its own tiles; the page's own elements get a matching clip. */
+  let rippleRaf = 0;
+  const cut = () => [$('#nav'), $('#main'), rail, $('#footer')].filter(Boolean);
+  function masks(x, y, r, inside) {
+    for (const el of cut()) {
+      if (r === null) { el.style.clipPath = ''; continue; }
+      // a clip, not a mask: the browser need not paint a mask as tall as the page every frame
+      const b = el.getBoundingClientRect(), cx = (x - b.left).toFixed(1), cy = (y - b.top).toFixed(1), R = r.toFixed(1);
+      el.style.clipPath = inside ? `circle(${R}px at ${cx}px ${cy}px)`
+        : `path(evenodd, "M-9999 -9999H${Math.ceil(b.width) + 9999}V${Math.ceil(b.height) + 9999}H-9999Z M${(x - b.left - r).toFixed(1)} ${cy}a${R} ${R} 0 1 0 ${(2 * r).toFixed(1)} 0a${R} ${R} 0 1 0 ${(-2 * r).toFixed(1)} 0Z")`;
+    }
+  }
+  function rippleThen(on) {
+    const under = layers[0], top = layers[2];
+    cancelAnimationFrame(rippleRaf);
+    const show = () => {
+      sheetOn = !on;
+      root.classList.toggle('watching', on);
+      if (!on && keepY !== null) scrollTo({ top: keepY, behavior: 'instant' });
+      under?.snap(sheet);
+      top?.snap(sheet);
     };
-    mistRaf = requestAnimationFrame(step);
+    const done = () => {
+      masks(0, 0, null);
+      for (const l of layers) { l.rip = null; l.dirty = true; }
+      // a frame later, so the page's own fade does not run on what the ripple has already done
+      requestAnimationFrame(() => { passing = false; root.classList.remove('passing'); });
+    };
+    if (!top || reduced) { done(); show(); return; }
+    const b = toggle.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    const far = Math.max(Math.hypot(x, y), Math.hypot(innerWidth - x, y), Math.hypot(x, innerHeight - y), Math.hypot(innerWidth - x, innerHeight - y));
+    const T = 2100, H = innerWidth < 700 ? 13 : 20, w0 = 34 + far * 0.022;
+    passing = true;
+    root.classList.add('passing');
+    if (!on) show(); // coming back: the page is there from the start, inside a ring that is still nothing
+    const t0 = performance.now();
+    const step = (now) => {
+      const e = Math.min(1, (now - t0) / T);
+      // fast off the drop, slowing as it spreads, like a ring on water; it settles as it goes
+      const r = (far + w0 * 3.4) * (1 - Math.pow(1 - e, 1.7)) + 1;
+      const h = H * (1 - 0.55 * e) * (1 - Math.pow(Math.max(0, e - 0.7) / 0.3, 2)) * Math.min(1, e * 12);
+      const rip = { x, y, r, h, dir: on ? 1 : -1 };
+      for (const l of layers) { l.rip = rip; l.dirty = true; }
+      masks(x, y, r, !on);
+      if (e < 1) rippleRaf = requestAnimationFrame(step);
+      else { if (on) show(); done(); }
+    };
+    rippleRaf = requestAnimationFrame(step);
   }
   function onToggle() { watch(!watching); toggle.focus({ preventScroll: true }); }
   function onKey(e) { if (e.key === 'Escape' && watching) { e.preventDefault(); onToggle(); } }
@@ -431,5 +471,5 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   });
 
   // setShape is for app.js; the garden itself is for anyone curious in the console
-  return { setShape: () => {}, koi, watch };
+  return { setShape: (name) => railDiagram?.setShape(name), koi, watch };
 }

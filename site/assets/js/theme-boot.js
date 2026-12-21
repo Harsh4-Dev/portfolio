@@ -13,8 +13,8 @@
       document.documentElement.classList.add('pre-terminal');
     }
     if (pick === 'garden') document.documentElement.classList.add('theme-garden');
-    var intro = true, nav = (performance.getEntriesByType('navigation')[0] || {}).type;
-    // the garden shows by itself first, except on links to a section and on the way back from another page of this site
+    // the garden alone comes first only for ?view=garden (the banner on the GitHub profile); every other link opens the page
+    var intro = false, nav = (performance.getEntriesByType('navigation')[0] || {}).type;
     var inside = nav === 'back_forward' || (nav !== 'reload' && document.referrer.indexOf(location.origin + '/') === 0);
     var only = new URLSearchParams(location.search).get('view') === 'garden'; // the garden alone, until someone asks for the page
     if (pick === 'garden' && (only || (intro && !location.hash && !inside))) {

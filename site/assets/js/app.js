@@ -208,8 +208,8 @@ function renderHero() {
           ${S.location && F('show_location') ? `<span>${doodle('pin')} ${esc(S.location)}</span>` : ''}
         </div>
       </div>
+      ${era ? `<aside class="era-note" id="era-note">${doodle('arrow-curl', 'arrow')}<span class="year hand">${esc(era.year)}</span><strong>${esc(era.title)}</strong><p>${esc(era.insight)}</p>${S.hero_note && F('show_hero_note') ? `<p class="note">${esc(S.hero_note)}</p>` : ''}</aside>` : ''}
     </div>
-    ${era ? `<aside class="era-note" id="era-note">${doodle('arrow-curl', 'arrow')}<span class="year hand">${esc(era.year)}</span><strong>${esc(era.title)}</strong><p>${esc(era.insight)}</p>${S.hero_note && F('show_hero_note') ? `<p class="note">${esc(S.hero_note)}</p>` : ''}</aside>` : ''}
     ${first && F('show_scroll_cue') ? `<a class="scroll-cue" href="#${esc(slug(first.id))}">${doodle('scroll')}<span>${esc(T('paper_hero_scroll', 'scroll'))}</span></a>` : ''}
   </section>`);
 }
@@ -359,12 +359,18 @@ function initJourney() {
     entries.forEach((e) => {
       if (!e.isIntersecting) return;
       const isHero = e.target.id === 'top';
-      rail?.classList.toggle('show', !isHero);
       activate(isHero ? hero?.id : (e.target.dataset.era || activeEra), isHero ? null : e.target.id);
     });
   }, { rootMargin: '-40% 0px -45% 0px', threshold: 0 });
   io.observe($('#top'));
   $$('.section').forEach((s) => io.observe(s));
+  // the history comes in once the hero has left the screen, never over its words
+  const top = $('#top');
+  let queued = false;
+  const place = () => { queued = false; rail?.classList.toggle('show', !top || top.getBoundingClientRect().bottom < innerHeight * 0.2); };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(place); } }, { passive: true });
+  addEventListener('resize', place);
+  place();
   activate(hero?.id, null);
 }
 

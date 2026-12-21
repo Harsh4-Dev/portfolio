@@ -49,9 +49,10 @@ uniform ivec3 uAscii;     // on, device px per art pixel, device px per dot of a
 uniform int uGlyphs[14];
 uniform float uRadius, uBezel, uThick, uAlpha, uDpr, uFrost, uTint, uLimit, uDark, uWob, uTime, uHover;
 uniform vec2 uPointer, uLight;
-uniform vec3 uColor, uMistColor;
-uniform float uMist;        // how far a bank of the garden's mist has rolled in, 0 .. 1, while the page and the garden change places
-uniform float uMistOut;     // how far its tail has rolled on, 0 .. 1
+uniform vec3 uColor;
+uniform vec4 uRip;          // the ripple: its centre in the window (CSS px), radius, height; radius 0 when there is none
+uniform float uRipDir;      // 1: the garden is inside the ring (the page goes), -1: outside it (the page comes)
+uniform int uRole;          // 0: part of the page, cut by the ripple; 1: stays through it (the corner buttons); 2: draws it
 uniform vec2 uClear;        // window y where the sheet starts to frost, and where it is fully frosted
 
 const vec3 LUM = vec3(.2126, .7152, .0722);
@@ -92,39 +93,51 @@ vec3 sharp(vec2 q) {
 }
 vec3 soft(vec2 q) { return texture(uSoft, toArt(q) / uArt).rgb; }
 
-// the garden's own mist (pixel_renderer.rs, air): whole art pixels, wisps three times wider than tall,
-// laid over the picture in steps; here a bank of it rolls across with the garden's wind, left to right
-float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 q) {
-  vec2 i = floor(q), f = fract(q), w = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), w.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), w.x), w.y);
+// the ripple that carries the page away or brings it back: a swell of glass spreads from the corner button like a
+// drop on the pond, the garden seen through it bent the way the glass bends under the pointer, and a train of
+// smaller ripples follows it on the garden's side. x is the distance from its front, positive on the garden's side
+float wave(float x, float w0) {
+  float swell = exp(-x * x / (w0 * w0));
+  // two or three broad ripples after it, each lower than the last
+  float train = sin(x * .085 - 1.1) * exp(-max(x, 0.) / 95.) * smoothstep(w0 * .2, w0 * 2.2, x) * .42;
+  float shallow = .18 * exp(-(x + w0 * 1.4) * (x + w0 * 1.4) / (w0 * w0 * .5)); // a low lip ahead of the swell
+  return swell + train - shallow;
 }
-float mistNoise;
-float mistAt(vec2 q) {
-  vec2 a = floor(toArt(q));
-  float n = vnoise(vec2((a.x - uTime * 14.) / 46., a.y / 15.)) * .6 + vnoise(vec2((a.x - uTime * 9.) / 23. + 5.2, a.y / 8. + 1.7)) * .4;
-  mistNoise = n;
-  float band = max(uArt.x * .16, 40.), span = uArt.x + band * 2., edge = (n - .5) * band * 1.4;
-  float front = clamp((uMist * span - band - a.x + edge) / band + .5, 0., 1.);
-  float tail = clamp((uMistOut * span - band - a.x + edge) / band + .5, 0., 1.);
-  float d = front * (1. - tail);
-  float al = clamp(d * 1.5 - .5 + (n - .5) * .9 * (1. - d), 0., 1.);
-  return min(floor(al * 8. + .5) / 8., .94);
-}
-// the haze takes the garden's light: pale by day, a dim blue-grey at night
-vec3 hazeAt(vec2 q) {
-  vec3 g = soft(q);
-  float l = dot(g, LUM);
-  return mix(vec3(.88, .94, .93) * mix(.2, 1.02, smoothstep(.03, .5, l)), g, .22) * (.94 + .1 * mistNoise);
+vec4 ripple(vec2 p, vec2 w, float r, float x) {
+  float w0 = 34. + uRip.z * .022, A = uRip.w, far = 520.;
+  if (x < -w0 * 3.2 || x > far) return vec4(0);
+  float h = A * wave(x, w0);
+  float slope = A * (wave(x + .75, w0) - wave(x - .75, w0)) / 1.5;
+  vec2 into = (uRip.xy - w) / max(r, 1.) * uRipDir;   // the way into the garden's side
+  vec2 tilt = -into * slope;                           // the water's surface leans against its slope
+  vec2 off = tilt * 46. - into * h * .5;               // a lens: what is under the slope is pulled along it
+  float fr = .05 + .05 * smoothstep(0., .6, abs(slope));
+  vec3 c = vec3(sharp(p + off * (1. - fr)).r, sharp(p + off).g, sharp(p + off * (1. + fr)).b);
+  // light on the faces turned to it, shade on the others, a soft glint along the crest
+  float lean = clamp(length(tilt) * 2.2, 0., 1.);
+  float facing = dot(normalize(tilt + 1e-5), uLight) * lean;
+  c += max(facing, 0.) * .26 + exp(-x * x / (w0 * w0 * .05)) * .06 * A / 16.;
+  c *= 1. - max(-facing, 0.) * .3;
+  c = mix(c, c * vec3(.92, .98, 1.02), smoothstep(0., w0, x) * .3); // the water behind the swell is a little cooler
+  // solid from just before the swell into the garden side, where it fades out as the ripples die away
+  float al = smoothstep(-w0 * 2.1, -w0 * 1.1, x) * (1. - smoothstep(far * .55, far, x));
+  // on the page's side the swell casts a soft shadow onto the glass ahead of it
+  float sh = exp(-(x + w0 * 2.2) * (x + w0 * 2.2) / (w0 * w0 * 1.2)) * .22 * min(A / 10., 1.);
+  return vec4(clamp(c, 0., 1.) * al, al + sh * (1. - al));
 }
 
 void main() {
   float d = -box(p);
   float cover = clamp(d * uDpr + .5, 0., 1.);
   if (cover <= 0.) discard;
-  float fog = uMist > 0. ? mistAt(p) : 0.;
-  vec3 mc = fog > 0. ? hazeAt(p) : vec3(0);
-  if (uAlpha <= 0.) { o = vec4(mc * fog * cover, fog * cover); return; }
+  float keep = 1.;
+  if (uRip.z > 0.) {
+    vec2 w = uOrigin + p;
+    float r = length(w - uRip.xy), x = (uRip.z - r) * uRipDir;
+    if (uRole == 2) { o = ripple(p, w, r, x) * cover; return; }
+    if (uRole == 0) { keep = clamp(.5 - x, 0., 1.); if (keep <= 0.) discard; }
+  }
+  if (uAlpha <= 0.) discard;
   vec2 n = outward(p);
   float t = clamp(d / uBezel, 0., 1.), u = 1. - t;
 
@@ -175,8 +188,7 @@ void main() {
 
   float al = cover * uAlpha;
   vec3 pm = clamp(c, 0., 1.) * al;
-  float fa = fog * cover;
-  o = vec4(pm * (1. - fa) + mc * fa, al + fa * (1. - al));
+  o = vec4(pm, al) * keep;
 }`;
 
 const FULL = `#version 300 es
@@ -236,8 +248,7 @@ export class GlassLayer {
     this.margin = fixed ? 0 : 160; // spare glass above and below the window, for fast scrolling
     this.dirty = true;
     this.scrim = 0;
-    this.mist = 0; // set from outside while the page and the garden change places: how far the bank has rolled in
-    this.mistOut = 0; // and how far its tail has rolled on
+    this.rip = null; // set from outside while the page and the garden change places: { x, y, r, h, dir }
     this.lastY = scrollY;
     this.speed = 0;
     const gl = (this.gl = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'low-power' }));
@@ -320,18 +331,19 @@ export class GlassLayer {
     this.dirty = true;
   }
 
-  /** sheet: a tile as big as the window, whose lens follows the pointer anywhere and which carries the mist.
+  /** sheet: a tile as big as the window, whose lens follows the pointer anywhere.
    *  clear: for a sheet, () => [y0, y1] in window px: clear glass above y0, frosted below y1 */
-  add(el, { ready = () => true, sheet = false, clear = null } = {}) {
+  /** band: () => px, draw only the top that many pixels of the tile (the strip over the menu bar) */
+  add(el, { ready = () => true, sheet = false, clear = null, band = null, role = 0 } = {}) {
     if (this.tiles.has(el)) return;
-    this.tiles.set(el, { ready, sheet, clear, ...this.shape(el, sheet), seen: this.fixed, alpha: 0, x: this.reduced ? 1 : 1.9, v: 0, hover: 0, over: false, px: 0, py: 0 });
+    this.tiles.set(el, { ready, sheet, clear, band, role, ...this.shape(el, sheet), seen: this.fixed, alpha: 0, x: this.reduced ? 1 : 1.9, v: 0, hover: 0, over: false, px: 0, py: 0 });
     if (!this.fixed) this.seen.observe(el);
     this.sizes.observe(el);
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.tiles.get(el).over = true; });
     el.addEventListener('pointerleave', () => { const t = this.tiles.get(el); if (t) t.over = false; });
     el.addEventListener('pointerdown', () => { const t = this.tiles.get(el); if (t && !this.reduced) t.v += 5; });
   }
-  /** Jump straight to shown or hidden, under cover of the mist. */
+  /** Jump straight to shown or hidden, out of sight under the ripple. */
   snap(el) {
     const t = this.tiles.get(el);
     if (t) { t.alpha = t.ready(el) ? 1 : 0; this.dirty = true; }
@@ -347,7 +359,8 @@ export class GlassLayer {
     if (sheet) return { radius: 0, rim: innerWidth < 700 ? 12 : 22 }; // the page text keeps clear of the rim
     const cs = getComputedStyle(el), px = (v) => parseFloat(v) || 0;
     const radius = px(cs.borderTopLeftRadius);
-    return { radius, rim: Math.min(radius * 1.15, Math.max(14, Math.min(px(cs.paddingTop), px(cs.paddingLeft)) * 1.05)) };
+    // a narrow rim: a wide one bends so much busy pixel art into it that the edge looks ragged
+    return { radius, rim: Math.min(radius * 1.15, 14, Math.max(10, Math.min(px(cs.paddingTop), px(cs.paddingLeft)) * 1.05)) };
   }
 
   resize() {
@@ -376,8 +389,8 @@ export class GlassLayer {
     if (this.speed < .004) this.speed = 0;
     this.lastY = y;
 
-    let moving = this.speed > 0 || this.mist > 0 || this.misted;
-    this.misted = this.mist > 0;
+    let moving = this.speed > 0 || !!this.rip || this.rippled;
+    this.rippled = !!this.rip;
     for (const [el, t] of this.tiles) {
       if (!t.seen) continue;
       if (t.sheet) t.over = !!mouse && !this.reduced;
@@ -418,7 +431,9 @@ export class GlassLayer {
     gl.uniform3i(u.uAscii, this.source.ascii ? 1 : 0, Math.max(1, Math.round(this.source.pond.width / this.w)), Math.max(1, Math.round(this.source.win.devicePixelRatio || 1)));
     gl.uniform1iv(u['uGlyphs[0]'], GLYPHS);
     gl.uniform3fv(u.uColor, th.color);
-    gl.uniform3fv(u.uMistColor, th.mist ?? [0.9, 0.93, 0.94]);
+    const rip = this.rip;
+    gl.uniform4f(u.uRip, rip?.x ?? 0, rip?.y ?? 0, rip ? Math.max(rip.r, .01) : 0, rip?.h ?? 0);
+    gl.uniform1f(u.uRipDir, rip?.dir ?? 1);
     gl.uniform1f(u.uTint, th.tint);
     gl.uniform1f(u.uLimit, th.limit);
     gl.uniform1f(u.uDark, th.dark ? 1 : 0);
@@ -430,9 +445,8 @@ export class GlassLayer {
     gl.uniform2f(u.uLight, Math.sin(-.75 + turn), -Math.cos(-.75 + turn));
 
     for (const [el, t] of this.tiles) {
-      if (!t.seen || (t.alpha <= 0 && !(t.sheet && this.mist > 0))) continue;
-      gl.uniform1f(u.uMist, t.sheet ? this.mist : 0);
-      gl.uniform1f(u.uMistOut, t.sheet ? this.mistOut : 0);
+      if (!t.seen || (t.alpha <= 0 && !(t.role === 2 && rip))) continue;
+      gl.uniform1i(u.uRole, t.role);
       const [c0, c1] = t.clear?.() ?? [-1e6, -1e6 + 1];
       gl.uniform2f(u.uClear, c0, Math.max(c1, c0 + 1));
       const r = el.getBoundingClientRect();
@@ -449,7 +463,11 @@ export class GlassLayer {
       if (mouse && t.over) { t.px = mouse.x - cx; t.py = mouse.y - cy; }
       gl.uniform2f(u.uPointer, t.px, t.py);
       gl.uniform1f(u.uHover, t.hover);
+      const b = t.band ? Math.round(t.band() * this.dpr) : 0;
+      if (t.band && !b) continue;
+      if (b) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, this.canvas.height - b, this.canvas.width, b); }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (b) gl.disable(gl.SCISSOR_TEST);
     }
   }
 
