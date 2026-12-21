@@ -217,7 +217,7 @@ export function startGarden({ T, F, reduced, heroShape, introSeconds }) {
   const sheetCanvas = document.createElement('canvas'), windowCanvas = document.createElement('canvas'), cloudCanvas = document.createElement('canvas');
   sheetCanvas.className = 'glass-under';
   windowCanvas.className = 'glass-fixed';
-  cloudCanvas.className = 'glass-cloud'; // over everything: a passing bank of cloud hides the page and the garden alike
+  cloudCanvas.className = 'glass-cloud'; // over the page, under the menu bar: the ripple and the strip that hides what scrolls past the bar
   const sky = document.createElement('div');
   sky.className = 'cloud-sky';
   for (const c of [sheet, sky, sheetCanvas, windowCanvas, cloudCanvas]) { c.setAttribute('aria-hidden', 'true'); document.body.append(c); }

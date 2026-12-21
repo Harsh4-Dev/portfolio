@@ -90,10 +90,9 @@ html.theme-garden {
 .glass-fixed { position: fixed; top: 0; left: 0; z-index: 29; pointer-events: none; }
 /* the clouds that pass between the page and the garden go over everything */
 .cloud-sky { position: fixed; inset: 0; pointer-events: none; visibility: hidden; }
-/* under the menu bar it is the strip of glass that hides the page scrolling up past the bar; while a ripple crosses
-   the window it comes up over the bar (the bar is cut away with the page) but stays under the corner buttons */
+/* over the page and under the menu bar: the strip of glass that hides the page scrolling up past the bar, and the
+   ripple. The bar and its glass are cut along the ripple's ring like the page, so the ripple shows through there */
 .glass-cloud { position: fixed; top: 0; left: 0; z-index: 28; pointer-events: none; }
-.passing .glass-cloud { z-index: 30; }
 :is(.glass-under, .glass-fixed) { opacity: 0; transition: opacity 0.9s ease 0.2s; }
 .glass-on :is(.glass-under, .glass-fixed) { opacity: 1; }
 .theme-garden :is(#main, .footer) { position: relative; z-index: 1; }
